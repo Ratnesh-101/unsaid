@@ -1,0 +1,126 @@
+{
+  "version": "1",
+  "markets": {
+    "IN": {
+      "fee": {
+        "low": 0,
+        "high": 999,
+        "unit": "money",
+        "source_url": "",
+        "date": "2026-12-22",
+        "status": "unverified",
+        "note": "Processing fee in rupees. Collect from lender or card-issuer EMI fee schedules."
+      },
+      "bank_rate": {
+        "low": 0.13,
+        "high": 0.18,
+        "unit": "rate",
+        "source_url": "",
+        "date": "2026-12-22",
+        "status": "unverified",
+        "note": "Annual rate the bank charges on the EMI. Collect from card-issuer EMI terms."
+      },
+      "cash_discount": {
+        "low": 0,
+        "high": 0.1,
+        "unit": "fraction_of_price",
+        "source_url": "",
+        "date": "2026-12-22",
+        "status": "unverified",
+        "note": "Discount forgone by choosing EMI. Collect paired full-payment and EMI prices for the same item."
+      },
+      "alt_savings": {
+        "low": 0.03,
+        "high": 0.07,
+        "unit": "annual_rate",
+        "source_url": "",
+        "date": "2026-12-22",
+        "status": "unverified",
+        "note": "Return given up by paying from savings. Collect published savings and deposit rates."
+      },
+      "alt_borrow": {
+        "low": 0.11,
+        "high": 0.24,
+        "unit": "annual_rate",
+        "source_url": "",
+        "date": "2026-12-22",
+        "status": "unverified",
+        "note": "Cost of borrowing the money instead. Collect published personal-loan rates."
+      },
+      "alt_card": {
+        "low": 0.3,
+        "high": 0.45,
+        "unit": "annual_rate",
+        "source_url": "",
+        "date": "2026-12-22",
+        "status": "unverified",
+        "note": "Cost of carrying a card balance. Collect card-issuer finance charges."
+      }
+    },
+    "US": {
+      "fee": {
+        "low": 0,
+        "high": 0,
+        "unit": "money",
+        "source_url": "",
+        "date": "2026-12-22",
+        "status": "unverified",
+        "note": "Set-up fee in dollars, assumed none. Collect from plan agreements."
+      },
+      "apr": {
+        "low": 0.2,
+        "high": 0.36,
+        "unit": "annual_rate",
+        "source_url": "",
+        "date": "2026-12-22",
+        "status": "unverified",
+        "note": "APR behind a promotional offer. Collect from store-card and financing agreements."
+      },
+      "monthly_payment": {
+        "low": 0.03,
+        "high": null,
+        "unit": "fraction_of_price",
+        "source_url": "",
+        "date": "2026-12-22",
+        "status": "unverified",
+        "note": "Unsourced assumption. From 3% of price (capped at half the payment that clears the balance in the promo period) up to that clearing payment."
+      },
+      "cash_discount": {
+        "low": 0,
+        "high": 0.05,
+        "unit": "fraction_of_price",
+        "source_url": "",
+        "date": "2026-12-22",
+        "status": "unverified",
+        "note": "Discount or rewards forgone. Collect paired pay-now and financed prices."
+      },
+      "alt_savings": {
+        "low": 0,
+        "high": 0.045,
+        "unit": "annual_rate",
+        "source_url": "",
+        "date": "2026-12-22",
+        "status": "unverified",
+        "note": "Return given up by paying from savings. Collect published savings rates."
+      },
+      "alt_borrow": {
+        "low": 0.08,
+        "high": 0.36,
+        "unit": "annual_rate",
+        "source_url": "",
+        "date": "2026-12-22",
+        "status": "unverified",
+        "note": "Cost of borrowing the money instead. Collect published personal-loan rates."
+      },
+      "alt_card": {
+        "low": 0.2,
+        "high": 0.3,
+        "unit": "annual_rate",
+        "source_url": "",
+        "date": "2026-12-22",
+        "status": "unverified",
+        "note": "Cost of carrying a card balance. Collect published card APRs."
+      }
+    }
+  }
+}
