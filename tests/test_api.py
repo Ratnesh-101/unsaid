@@ -143,3 +143,26 @@ def test_upload_above_json_limit_is_accepted(model):
     png = PNG + b"0" * (128 * 1024)
     response = client.post("/api/extract", files={"file": ("a.png", png, "image/png")})
     assert response.status_code == 200
+
+
+def test_busy_is_503_with_delay(monkeypatch):
+    def busy(*args, **kwargs):
+        raise vision.Busy(59)
+
+    monkeypatch.setattr(vision, "complete_json", busy)
+    response = client.post("/api/extract", files={"text": (None, AD)})
+    assert response.status_code == 503
+    assert response.json()["detail"] == "The reader is busy, retry in 59 s."
+    assert response.headers["retry-after"] == "59"
+
+
+def test_notice_when_there_is_no_offer(monkeypatch):
+    monkeypatch.setattr(vision, "complete_json", lambda *a, **k: {"market": "US", "fields": {}})
+    for files in ({"text": (None, "hello")}, {"file": ("a.png", PNG, "image/png")}):
+        body = client.post("/api/extract", files=files).json()
+        assert body["notice"] == "No instalment offer found in this input."
+        assert body["fields"]["price"]["status"] == "missing"
+
+
+def test_no_notice_for_an_offer(model):
+    assert "notice" not in client.post("/api/extract", files={"text": (None, AD)}).json()

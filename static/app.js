@@ -733,11 +733,11 @@ $('own-form').addEventListener('submit', async e => {
     if (state.offer && state.offer.imageUrl) URL.revokeObjectURL(state.offer.imageUrl);
     loadOffer(data, file ? URL.createObjectURL(file) : null);
     for (const b of $('samples').children) b.setAttribute('aria-pressed', 'false');
-    status.textContent = 'Done. Check the blanks in the offer above.';
+    status.textContent = data.notice || 'Done. Check the blanks in the offer above.';
     $('ad').scrollIntoView({ block: 'start' });
     $('f-price').focus({ preventScroll: true });
   } catch (err) {
-    status.textContent = err.status === 503
+    status.textContent = err.status === 503 && !/busy/i.test(err.message)
       ? 'Reading your own offer needs a model key on the server (' + err.message + '). The sample offers work without one.'
       : err.message;
   } finally {

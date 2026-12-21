@@ -116,6 +116,9 @@ def _run_extract(**kwargs):
     except vision.NoKey:
         raise HTTPException(503, "Reading your own offer needs a GEMINI_API_KEY. "
                                  "The sample offers work without one.") from None
+    except vision.Busy as exc:
+        raise HTTPException(503, f"The reader is busy, retry in {exc.retry_after} s.",
+                            headers={"Retry-After": str(exc.retry_after)}) from None
     except vision.ModelError:
         raise HTTPException(503, "The offer could not be read just now. Try again, "
                                  "or use a sample offer.") from None
@@ -128,6 +131,12 @@ def _check_text(text):
     if len(text) > MAX_TEXT:
         raise HTTPException(413, f"text is longer than {MAX_TEXT} characters")
     return text
+
+
+def _with_notice(result):
+    if all(result["fields"][name]["status"] != "stated" for name in ("price", "months")):
+        result["notice"] = "No instalment offer found in this input."
+    return result
 
 
 async def _read_form(request):
@@ -151,7 +160,7 @@ async def api_extract(request: Request):
     if has_text:
         text = _check_text(text)
         result = await run_in_threadpool(_run_extract, text=text)
-        return {**result, "ad_text": text}
+        return _with_notice({**result, "ad_text": text})
     data = await upload.read()
     if len(data) > MAX_FILE:
         raise HTTPException(413, "file is larger than 5 MB")
@@ -159,7 +168,7 @@ async def api_extract(request: Request):
     if mime is None or upload.content_type not in (mime, "application/octet-stream"):
         raise HTTPException(415, "only PNG, JPEG or WebP images are accepted")
     result = await run_in_threadpool(_run_extract, image_bytes=data, mime=mime)
-    return {**result, "ad_text": None}
+    return _with_notice({**result, "ad_text": None})
 
 
 @app.get("/api/assumptions")

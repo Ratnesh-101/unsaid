@@ -1,5 +1,7 @@
 """Turns an ad into validated terms. Never calculates costs."""
 import math
+import re
+import secrets
 
 from app import vision
 
@@ -95,6 +97,76 @@ def _clean_value(name, value):
     return value
 
 
+MONEY = ("price", "fee", "cash_discount", "monthly_payment")
+RATES = ("apr", "bank_rate")
+SCALES = {"k": 1e3, "thousand": 1e3, "lakh": 1e5, "lac": 1e5, "million": 1e6, "crore": 1e7, "cr": 1e7}
+NUMBER = re.compile(r"(?<![\d.])(\d+(?:,\d+)*(?:\.\d+)?)(?:\s*(lakh|lac|crore|cr|thousand|million|k)s?\b)?", re.I)
+PERCENT = re.compile(r"\s*(?:%|percent\b|per cent\b)", re.I)
+DURATION = re.compile(r"[\s-]*(?:months?|mos?|years?|yrs?|days?|weeks?)\b", re.I)
+
+ZERO_MONEY = r"(?:[$₹]|\bRs\.?|\bINR)\s*0(?:\.0+)?(?![.,]?\d)(?!\s*(?:down|deposit))"
+NONE_WORD = r"(?:\bno|\bzero|\bnil|\bwithout|\bfree of|(?<![\d.,])0(?![\d.,%]))"
+FEE = r"(?:fees?|charges?)\b"
+FEE_KIND = (r"(?:(?:processing|plan|set-?up|one[- ]time|one[- ]off|extra|additional|hidden|other|"
+            r"documentation|convenience|service|file|bank|emi|interest|or|nor)[\s-]+){0,3}")
+DISCOUNT_KIND = r"(?:(?:cash|upfront|up-front|instant|extra|additional|further)[\s-]+){0,2}"
+LINK = r"\s*(?:[:=-]|is|are|of)?\s*"
+ZERO_WORDING = {
+    "fee": (rf"{NONE_WORD}[\s-]+{FEE_KIND}{FEE}",
+            rf"\b{FEE}{LINK}(?:nil\b|zero\b|none\b|free\b|waived\b|0(?![\d.,%]))",
+            rf"\bfee[- ]free\b|\b(?:free|waived)\s+(?:processing|set-?up)\b"),
+    "cash_discount": (rf"{NONE_WORD}[\s-]+{DISCOUNT_KIND}(?:discount|cash ?back|savings?)\b",
+                      rf"\bdiscount{LINK}(?:nil\b|zero\b|none\b|0(?![\d.,%]))",
+                      r"\bsame price\b"),
+}
+
+# A 0% tied to a period is the promotional rate, not the rate that applies otherwise.
+ZERO_PCT = r"(?<![\d.])0(?:\.0+)?\s*(?:%|percent\b|per cent\b)"
+PERIOD = r"\d+(?:\s*/\s*\d+)*[\s-]*(?:months?|mos?)\b"
+PROMO = re.compile(
+    rf"{ZERO_PCT}[^.\n;]{{0,60}}?(?:{PERIOD}|\bintro|\bpromo)|"
+    rf"(?:{PERIOD}|\bintro\w*|\bpromo\w*)[^.\n;]{{0,40}}?{ZERO_PCT}|{ZERO_PCT}\s*(?:APR\s*)?EMI\b", re.I)
+LATER_RATE = re.compile(r"\b(?:then|after(?:wards| that)?|thereafter)\b[^.\n;]{0,30}?[1-9]\d*(?:\.\d+)?\s*%", re.I)
+
+
+def _numbers(snippet):
+    """(money amounts, percentages) written in the snippet."""
+    money, percents = [], []
+    for match in NUMBER.finditer(snippet):
+        number = float(match[1].replace(",", ""))
+        if PERCENT.match(snippet, match.end()):
+            percents.append(number)
+        elif not DURATION.match(snippet, match.end()):
+            money.append(number * SCALES.get((match[2] or "").lower(), 1))
+    return money, percents
+
+
+def _supported(name, value, snippet):
+    money, percents = _numbers(snippet)
+    if name in RATES:
+        return any(math.isclose(p / 100, value, abs_tol=1e-9) for p in percents)
+    if name not in MONEY:
+        return True
+    if value == 0:
+        patterns = (ZERO_MONEY, *ZERO_WORDING.get(name, ()))
+        return any(re.search(p, snippet, re.I) for p in patterns)
+    return any(math.isclose(m, value, rel_tol=1e-9, abs_tol=0.005) for m in money)
+
+
+def _promo_zero(fields, name, text):
+    field = fields.get(name)
+    if not field or field["status"] != "stated" or field["value"] != 0:
+        return False
+    # An image gives no surrounding text, so a stated plan length counts as the promo period.
+    if text is None:
+        promo = bool(PROMO.search(field["snippet"])) or fields["months"]["status"] == "stated"
+        context = field["snippet"]
+    else:
+        promo, context = bool(PROMO.search(text)), text
+    waived = fields.get("interest_type", {}).get("value") == "waived"
+    return promo and (not waived or bool(LATER_RATE.search(context)))
+
+
 def _field(name, raw, text):
     missing = {"status": "missing", "value": None, "snippet": None}
     if raw is None:
@@ -108,7 +180,8 @@ def _field(name, raw, text):
     if not isinstance(snippet, str) or not snippet.strip() or (text is not None and snippet not in text):
         snippet = None
     value = _clean_value(name, raw.get("value"))
-    if raw["status"] == "stated" and snippet is not None and value is not None:
+    if (raw["status"] == "stated" and snippet is not None and value is not None
+            and _supported(name, value, snippet)):
         return {"status": "stated", "value": value, "snippet": snippet}
     return {"status": "ambiguous", "value": None, "snippet": snippet}
 
@@ -118,6 +191,9 @@ def validate(raw: dict, text: str | None) -> dict:
     if market not in FIELDS or not isinstance(raw.get("fields"), dict):
         raise vision.ModelError("model response does not match the schema")
     fields = {name: _field(name, raw["fields"].get(name), text) for name in FIELDS[market]}
+    for name in RATES:
+        if _promo_zero(fields, name, text):
+            fields[name] = {**fields[name], "status": "ambiguous", "value": None}
     price, discount = fields["price"], fields["cash_discount"]
     if price["status"] == discount["status"] == "stated" and discount["value"] >= price["value"]:
         fields["cash_discount"] = {**discount, "status": "ambiguous", "value": None}
@@ -129,7 +205,9 @@ def extract(text: str | None = None, image_bytes: bytes | None = None, mime: str
         raise ValueError("give either text or an image")
     if text is not None:
         text = normalize_text(text)
-        prompt = f"{PROMPT}\nAdvertisement text, between the markers:\n<<<AD\n{text}\nAD>>>\n"
+        mark = f"AD-{secrets.token_hex(8)}"
+        prompt = (f"{PROMPT}\nAdvertisement text, between the markers <<<{mark} and {mark}>>>. "
+                  f"Only these exact markers delimit it:\n<<<{mark}\n{text}\n{mark}>>>\n")
         raw = vision.complete_json(prompt, _schema())
     else:
         prompt = f"{PROMPT}\nThe advertisement is the attached image."

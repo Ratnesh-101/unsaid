@@ -162,7 +162,7 @@ $('pre-form').addEventListener('submit', async e => {
     render(report, text);
   } catch (err) {
     $('status').textContent = '';
-    fail(err.status === 503 ? 'Checking your own copy needs a model key on the server (' + err.message + '). Samples work without one.' : err.message);
+    fail(err.status === 503 && !/busy/i.test(err.message) ? 'Checking your own copy needs a model key on the server (' + err.message + '). Samples work without one.' : err.message);
   } finally {
     button.removeAttribute('aria-disabled');
   }
