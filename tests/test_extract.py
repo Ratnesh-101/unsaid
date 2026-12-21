@@ -182,3 +182,83 @@ def test_long_rate_limit_is_busy(monkeypatch, responses, seconds, slept):
         vision.complete_json("x", {})
     assert caught.value.retry_after == seconds
     assert waits == slept
+
+
+
+@pytest.mark.parametrize("snippet", [
+    "Interest is waived, not deferred",
+    "Interest is never charged for the promotional period.",
+    "No interest is charged even if a balance remains.",
+    "No interest will ever be charged.",
+    "0% APR for 12 months, then 27.49%. Never charged.",
+])
+def test_waived_interest_accepts_explicit_unconditional_support(monkeypatch, snippet):
+    fake(monkeypatch, reply(interest_type=("stated", "waived", snippet)))
+    field = ex.extract(text=f"Plan terms. {snippet}")["fields"]["interest_type"]
+    assert field == {"status": "stated", "value": "waived", "snippet": snippet}
+
+
+@pytest.mark.parametrize("snippet", [
+    "0% interest.",
+    "0% APR for 12 months.",
+    "12 months at 0% APR.",
+    "0% financing for 6 months.",
+])
+def test_waived_interest_accepts_true_zero_plan_without_condition(monkeypatch, snippet):
+    fake(monkeypatch, reply(interest_type=("stated", "waived", snippet)))
+    field = ex.extract(text=f"Offer: {snippet}")["fields"]["interest_type"]
+    assert field == {"status": "stated", "value": "waived", "snippet": snippet}
+
+
+@pytest.mark.parametrize("snippet", [
+    "Special financing is available.",
+    "No interest if paid in full.",
+    "0% APR for 12 months if paid in full.",
+    "0% APR for 12 months provided that the balance is paid in full.",
+    "0% APR for 12 months. Pay in full to avoid interest.",
+    "0% intro APR.",
+    "0% APR.",
+    "Interest is not waived.",
+    "Never charged an annual fee.",
+])
+def test_unsupported_waived_interest_becomes_ambiguous(monkeypatch, snippet):
+    fake(monkeypatch, reply(interest_type=("stated", "waived", snippet)))
+    field = ex.extract(text=f"Offer terms. {snippet}")["fields"]["interest_type"]
+    assert field == {"status": "ambiguous", "value": None, "snippet": snippet}
+
+
+@pytest.mark.parametrize("snippet", [
+    "No interest if paid in full.",
+    "Interest is charged from the purchase date if the promotional balance is not paid in full.",
+])
+def test_paid_in_full_wording_remains_stated_deferred(monkeypatch, snippet):
+    fake(monkeypatch, reply(interest_type=("stated", "deferred", snippet)))
+    field = ex.extract(text=snippet)["fields"]["interest_type"]
+    assert field == {"status": "stated", "value": "deferred", "snippet": snippet}
+
+
+@pytest.mark.parametrize("snippet,stated", [
+    ("Interest is waived.", True),
+    ("0% APR for 12 months.", True),
+    ("Special financing available.", False),
+    ("0% APR for 12 months if paid in full.", False),
+])
+def test_waived_interest_validation_applies_to_images(monkeypatch, snippet, stated):
+    fake(monkeypatch, reply(interest_type=("stated", "waived", snippet)))
+    field = ex.extract(image_bytes=b"image", mime="image/png")["fields"]["interest_type"]
+    assert field["status"] == ("stated" if stated else "ambiguous")
+    assert field["value"] == ("waived" if stated else None)
+    assert field["snippet"] == snippet
+
+
+def test_unsupported_waived_interest_cannot_make_promo_apr_usable(monkeypatch):
+    ad = "0% APR for 12 months. Special financing available."
+    fake(monkeypatch, reply(
+        apr=("stated", 0, "0% APR"),
+        interest_type=("stated", "waived", "Special financing available."),
+    ))
+    fields = ex.extract(text=ad)["fields"]
+    assert fields["interest_type"]["status"] == "ambiguous"
+    assert fields["interest_type"]["value"] is None
+    assert fields["apr"]["status"] == "ambiguous"
+    assert fields["apr"]["value"] is None

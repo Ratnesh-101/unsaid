@@ -128,6 +128,59 @@ PROMO = re.compile(
     rf"(?:{PERIOD}|\bintro\w*|\bpromo\w*)[^.\n;]{{0,40}}?{ZERO_PCT}|{ZERO_PCT}\s*(?:APR\s*)?EMI\b", re.I)
 LATER_RATE = re.compile(r"\b(?:then|after(?:wards| that)?|thereafter)\b[^.\n;]{0,30}?[1-9]\d*(?:\.\d+)?\s*%", re.I)
 
+FULL_PAYMENT = r"\b(?:paid|pay(?:s|ing)?)\b[^.\n;]{0,40}\bin\s+full\b"
+CONDITIONAL_INTEREST = re.compile(
+    rf"\b(?:if|unless|when|whenever|until|provided(?:\s+that)?|as\s+long\s+as|so\s+long\s+as)\b"
+    rf"[^.\n;]{{0,100}}{FULL_PAYMENT}"
+    rf"|{FULL_PAYMENT}[^.\n;]{{0,60}}\bavoid\s+interest\b"
+    rf"|\bavoid\s+interest\b[^.\n;]{{0,60}}{FULL_PAYMENT}"
+    r"|\bdeferred\s+interest\b"
+    r"|\binterest\b[^.\n;]{0,60}\b(?:charged|accrues?)\b[^.\n;]{0,60}"
+    r"\bfrom\s+(?:the\s+)?purchase\s+date\b",
+    re.I,
+)
+WAIVED_WORDING = re.compile(
+    r"\binterest(?:\s+charges?)?\s+(?:(?:is|are|was|were|will\s+be)\s+)?(?:fully\s+)?waived\b"
+    r"|\binterest\s+(?:(?:is|was|will)\s+)?never\s+(?:be\s+)?charged\b"
+    r"|\bnever\s+pay\s+interest\b"
+    r"|\bnever\s+(?:be\s+)?charged(?:\s+for)?\s+interest\b"
+    r"|\bno\s+interest\b[^.\n;]{0,30}\bever\b[^.\n;]{0,20}\bcharged\b"
+    r"|\bno\s+interest\s+ever\b",
+    re.I,
+)
+NEVER_CHARGED = re.compile(r"(?:^|[.!?]\s*)never\s+charged(?:\s*[.!?]|$)", re.I)
+NO_INTEREST_CHARGE = re.compile(r"\bno\s+interest\b[^.\n;]{0,60}\bcharged\b", re.I)
+UNCONDITIONAL_BALANCE = re.compile(
+    r"\b(?:even\s+(?:if|when)|regardless\s+of\s+whether)\b[^.\n;]{0,100}(?:"
+    r"\bbalance\b[^.\n;]{0,60}\bremains?\b|"
+    r"\bbalance\b[^.\n;]{0,60}\bnot\s+paid\s+in\s+full\b|"
+    r"\bnot\s+paid\s+in\s+full\b|"
+    r"\bcarry\s+(?:a\s+)?balance\b)",
+    re.I,
+)
+ZERO_PLAN = re.compile(
+    rf"{ZERO_PCT}\s*interest\b|"
+    rf"{ZERO_PCT}(?:\s*(?:APR|financing)\b)?[^.\n;]{{0,60}}{PERIOD}|"
+    rf"{PERIOD}[^.\n;]{{0,50}}{ZERO_PCT}(?:\s*(?:APR|interest|financing)\b)?|"
+    rf"{ZERO_PCT}[^.\n;]{{0,60}}\b(?:instal+ments?|EMI)\b",
+    re.I,
+)
+
+
+def _waived_supported(snippet):
+    zero = ZERO_PLAN.search(snippet) is not None
+    waived = WAIVED_WORDING.search(snippet) is not None
+    never = (NEVER_CHARGED.search(snippet) is not None
+             and (zero or re.search(r"\binterest\b", snippet, re.I) is not None))
+    explicit = waived or never
+    unconditional = UNCONDITIONAL_BALANCE.search(snippet) is not None
+    no_charge = NO_INTEREST_CHARGE.search(snippet) is not None
+    if unconditional and (explicit or no_charge):
+        return True
+    if CONDITIONAL_INTEREST.search(snippet):
+        return False
+    return explicit or zero
+
 
 def _numbers(snippet):
     """(money amounts, percentages) written in the snippet."""
@@ -142,6 +195,8 @@ def _numbers(snippet):
 
 
 def _supported(name, value, snippet):
+    if name == "interest_type":
+        return value != "waived" or _waived_supported(snippet)
     money, percents = _numbers(snippet)
     if name in RATES:
         return any(math.isclose(p / 100, value, abs_tol=1e-9) for p in percents)
