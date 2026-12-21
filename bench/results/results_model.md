@@ -13,7 +13,7 @@ Price, months are given to every method as the buyer's inputs. Simulated users a
 
 | method | field F1 | missing-term recall |
 |---|---|---|
-| ours | 0.980 | 96.4% |
+| ours | 0.971 | 98.2% |
 | regex parser | 0.940 | 100.0% |
 | model asked directly | 0.951 | 87.4% |
 
@@ -23,23 +23,23 @@ Cost error and range width are fractions of the price. Accuracy counts "can't te
 
 | method | questions | cost error | decision accuracy | wrong | range coverage | range width |
 |---|---|---|---|---|---|---|
-| ours | 0 | 0.0534 | 4.2% | 0.0% | 79.2% | 0.1332 |
-| ours | 1 | 0.0449 | 18.8% | 0.0% | 72.9% | 0.0888 |
+| ours | 0 | 0.0619 | 4.2% | 0.0% | 83.3% | 0.1813 |
+| ours | 1 | 0.0515 | 16.7% | 0.0% | 77.1% | 0.1295 |
 | missing=0 | 0 | 0.1162 | 35.4% | 64.6% | - | - |
-| midpoint fill | 0 | 0.0456 | 75.0% | 25.0% | - | - |
-| always ask cash price | 0 | 0.0534 | 4.2% | 0.0% | 79.2% | 0.1332 |
-| always ask cash price | 1 | 0.0347 | 16.7% | 0.0% | 79.2% | 0.0697 |
-| random question order | 0 | 0.0534 | 4.2% | 0.0% | 79.2% | 0.1332 |
-| random question order | 1 | 0.0452 | 12.5% | 0.0% | 75.0% | 0.0952 |
+| midpoint fill | 0 | 0.0587 | 77.1% | 22.9% | - | - |
+| always ask cash price | 0 | 0.0619 | 4.2% | 0.0% | 83.3% | 0.1813 |
+| always ask cash price | 1 | 0.0442 | 16.7% | 0.0% | 83.3% | 0.1177 |
+| random question order | 0 | 0.0619 | 4.2% | 0.0% | 83.3% | 0.1813 |
+| random question order | 1 | 0.0516 | 10.4% | 0.0% | 79.2% | 0.1383 |
 | model asked directly | 0 | 0.1604 | 37.5% | 58.3% | - | - |
 
 ### Questions needed for a definite verdict
 
 | method | decided | mean questions when decided | accuracy once stopped |
 |---|---|---|---|
-| ours | 77.1% | 2.00 | 77.1% |
+| ours | 75.0% | 2.17 | 75.0% |
 | always ask cash price | 16.7% | 0.75 | 16.7% |
-| random question order | 77.1% | 2.54 | 77.1% |
+| random question order | 75.0% | 2.67 | 75.0% |
 
 "Always ask cash price" asks that one question only.
 
@@ -47,42 +47,41 @@ Cost error and range width are fractions of the price. Accuracy counts "can't te
 
 | cases | n | range coverage | range width |
 |---|---|---|---|
-| all values in range | 22 | 95.5% | 0.1404 |
-| some value outside | 26 | 65.4% | 0.1271 |
+| all values in range | 22 | 100.0% | 0.1980 |
+| some value outside | 26 | 69.2% | 0.1672 |
 
 ### Where a baseline beats us (averages)
 
-- regex parser beats us on missing-term recall: 1.0000 vs 0.9640
+- regex parser beats us on missing-term recall: 1.0000 vs 0.9820
 - missing=0 beats us on decision accuracy, 0 questions: 0.3542 vs 0.0417
-- midpoint fill beats us on cost error / price, 0 questions: 0.0456 vs 0.0534
-- midpoint fill beats us on decision accuracy, 0 questions: 0.7500 vs 0.0417
-- always ask cash price beats us on cost error / price, 1 question: 0.0347 vs 0.0449
-- always ask cash price beats us on range coverage, 1 question: 0.7917 vs 0.7292
-- always ask cash price beats us on range width / price, 1 question: 0.0697 vs 0.0888
-- random question order beats us on range coverage, 1 question: 0.7500 vs 0.7292
+- midpoint fill beats us on cost error / price, 0 questions: 0.0587 vs 0.0619
+- midpoint fill beats us on decision accuracy, 0 questions: 0.7708 vs 0.0417
+- always ask cash price beats us on cost error / price, 1 question: 0.0442 vs 0.0515
+- always ask cash price beats us on range coverage, 1 question: 0.8333 vs 0.7708
+- always ask cash price beats us on range width / price, 1 question: 0.1177 vs 0.1295
+- random question order beats us on range coverage, 1 question: 0.7917 vs 0.7708
 - model asked directly beats us on decision accuracy: 0.3750 vs 0.0417
 
 ### Where a baseline beats us (every case)
 
-- always ask cash price | cost error, 1 question | 27 cases: syn-0001, syn-0005, syn-0006, syn-0007, syn-0009, syn-0010, syn-0012, syn-0013, syn-0014, syn-0015, syn-0016, syn-0017, syn-0018, syn-0020, syn-0023, syn-0024, syn-0026, syn-0028, syn-0030, syn-0031, syn-0032, syn-0033, syn-0034, syn-0036, syn-0038, syn-0039, syn-0042
+- always ask cash price | cost error, 1 question | 26 cases: syn-0001, syn-0005, syn-0006, syn-0009, syn-0010, syn-0012, syn-0013, syn-0014, syn-0015, syn-0016, syn-0017, syn-0018, syn-0019, syn-0020, syn-0023, syn-0024, syn-0026, syn-0028, syn-0030, syn-0032, syn-0033, syn-0034, syn-0036, syn-0038, syn-0039, syn-0042
 - always ask cash price | decision, 1 question | 4 cases: syn-0012, syn-0026, syn-0030, syn-0038
 - always ask cash price | questions needed | 4 cases: syn-0012, syn-0026, syn-0030, syn-0038
 - always ask cash price | range coverage, 1 question | 6 cases: syn-0001, syn-0012, syn-0026, syn-0030, syn-0034, syn-0038
-- always ask cash price | range width, 1 question | 29 cases: syn-0004, syn-0005, syn-0006, syn-0007, syn-0009, syn-0010, syn-0012, syn-0013, syn-0014, syn-0015, syn-0016, syn-0017, syn-0018, syn-0019, syn-0020, syn-0021, syn-0024, syn-0026, syn-0028, syn-0029, syn-0030, syn-0031, syn-0032, syn-0033, syn-0034, syn-0036, syn-0038, syn-0039, syn-0042
-- midpoint fill | cost error, 0 questions | 19 cases: syn-0004, syn-0008, syn-0010, syn-0012, syn-0013, syn-0016, syn-0018, syn-0020, syn-0027, syn-0028, syn-0030, syn-0034, syn-0035, syn-0036, syn-0037, syn-0038, syn-0041, syn-0042, syn-0045
-- midpoint fill | decision, 0 questions | 34 cases: syn-0003, syn-0004, syn-0006, syn-0008, syn-0010, syn-0012, syn-0013, syn-0015, syn-0016, syn-0017, syn-0018, syn-0020, syn-0021, syn-0022, syn-0023, syn-0024, syn-0025, syn-0026, syn-0027, syn-0028, syn-0031, syn-0033, syn-0034, syn-0035, syn-0036, syn-0037, syn-0038, syn-0039, syn-0041, syn-0042, syn-0043, syn-0044, syn-0045, syn-0046
-- missing=0 | cost error, 0 questions | 4 cases: syn-0006, syn-0009, syn-0040, syn-0047
+- always ask cash price | range width, 1 question | 27 cases: syn-0004, syn-0005, syn-0006, syn-0007, syn-0009, syn-0010, syn-0012, syn-0013, syn-0014, syn-0015, syn-0016, syn-0017, syn-0018, syn-0020, syn-0021, syn-0024, syn-0026, syn-0028, syn-0029, syn-0030, syn-0032, syn-0033, syn-0034, syn-0036, syn-0038, syn-0039, syn-0042
+- midpoint fill | cost error, 0 questions | 20 cases: syn-0004, syn-0008, syn-0010, syn-0012, syn-0013, syn-0016, syn-0018, syn-0020, syn-0027, syn-0028, syn-0030, syn-0033, syn-0034, syn-0035, syn-0036, syn-0037, syn-0038, syn-0041, syn-0042, syn-0045
+- midpoint fill | decision, 0 questions | 35 cases: syn-0003, syn-0004, syn-0005, syn-0006, syn-0007, syn-0008, syn-0010, syn-0011, syn-0012, syn-0013, syn-0015, syn-0016, syn-0017, syn-0018, syn-0019, syn-0020, syn-0022, syn-0023, syn-0024, syn-0025, syn-0026, syn-0027, syn-0028, syn-0034, syn-0035, syn-0036, syn-0037, syn-0038, syn-0039, syn-0041, syn-0042, syn-0043, syn-0044, syn-0045, syn-0046
+- missing=0 | cost error, 0 questions | 9 cases: syn-0005, syn-0006, syn-0007, syn-0009, syn-0011, syn-0021, syn-0031, syn-0040, syn-0047
 - missing=0 | decision, 0 questions | 15 cases: syn-0001, syn-0003, syn-0004, syn-0006, syn-0015, syn-0017, syn-0018, syn-0021, syn-0022, syn-0028, syn-0029, syn-0031, syn-0033, syn-0036, syn-0047
-- model asked directly | cost error, 0 questions | 6 cases: syn-0006, syn-0009, syn-0014, syn-0037, syn-0040, syn-0047
+- model asked directly | cost error, 0 questions | 11 cases: syn-0005, syn-0006, syn-0007, syn-0009, syn-0011, syn-0014, syn-0021, syn-0031, syn-0037, syn-0040, syn-0047
 - model asked directly | decision, 0 questions | 16 cases: syn-0003, syn-0006, syn-0008, syn-0010, syn-0011, syn-0016, syn-0018, syn-0021, syn-0025, syn-0026, syn-0028, syn-0031, syn-0037, syn-0038, syn-0043, syn-0045
-- model asked directly | field errors | 3 cases: syn-0001, syn-0033, syn-0043
-- model asked directly | missing terms found | 1 cases: syn-0033
-- random question order | cost error, 1 question | 16 cases: syn-0001, syn-0003, syn-0006, syn-0008, syn-0014, syn-0017, syn-0018, syn-0023, syn-0024, syn-0025, syn-0028, syn-0032, syn-0034, syn-0036, syn-0038, syn-0042
-- random question order | questions needed | 2 cases: syn-0034, syn-0035
+- model asked directly | field errors | 4 cases: syn-0001, syn-0005, syn-0031, syn-0043
+- random question order | cost error, 1 question | 19 cases: syn-0001, syn-0003, syn-0006, syn-0007, syn-0008, syn-0014, syn-0017, syn-0018, syn-0021, syn-0023, syn-0024, syn-0025, syn-0028, syn-0032, syn-0033, syn-0034, syn-0036, syn-0038, syn-0042
+- random question order | questions needed | 3 cases: syn-0019, syn-0034, syn-0035
 - random question order | range coverage, 1 question | 3 cases: syn-0001, syn-0034, syn-0040
-- random question order | range width, 1 question | 17 cases: syn-0004, syn-0006, syn-0008, syn-0013, syn-0014, syn-0017, syn-0018, syn-0019, syn-0021, syn-0024, syn-0028, syn-0030, syn-0032, syn-0034, syn-0036, syn-0038, syn-0042
-- regex parser | field errors | 4 cases: syn-0015, syn-0019, syn-0029, syn-0033
-- regex parser | missing terms found | 4 cases: syn-0015, syn-0019, syn-0029, syn-0033
+- random question order | range width, 1 question | 18 cases: syn-0004, syn-0006, syn-0007, syn-0008, syn-0013, syn-0014, syn-0017, syn-0018, syn-0021, syn-0024, syn-0028, syn-0030, syn-0032, syn-0033, syn-0034, syn-0036, syn-0038, syn-0042
+- regex parser | field errors | 2 cases: syn-0015, syn-0029
+- regex parser | missing terms found | 2 cases: syn-0015, syn-0029
 
 ## Real offers: development set
 

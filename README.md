@@ -246,38 +246,38 @@ Extraction:
 
 | extractor | field F1 | missing-term recall |
 |---|---|---|
-| ours (model) | 0.980 | 96.4% |
+| ours (model) | 0.971 | 98.2% |
 | regex parser | 0.940 | 100.0% |
 | model asked directly | 0.951 | 87.4% |
 
 Estimates and decisions (extraction: model):
 
 | method | questions | cost error | decision accuracy | wrong | range coverage | range width |
-|---|---|---|---|---|---|---|
-| ours | 0 | 0.0534 | 4.2% | 0.0% | 79.2% | 0.1332 |
-| ours | 1 | 0.0449 | 18.8% | 0.0% | 72.9% | 0.0888 |
+| --- | --- | --- | --- | --- | --- | --- |
+| ours | 0 | 0.0619 | 4.2% | 0.0% | 83.3% | 0.1813 |
+| ours | 1 | 0.0515 | 16.7% | 0.0% | 77.1% | 0.1295 |
 | missing=0 | 0 | 0.1162 | 35.4% | 64.6% | - | - |
-| midpoint fill | 0 | 0.0456 | 75.0% | 25.0% | - | - |
-| always ask cash price | 0 | 0.0534 | 4.2% | 0.0% | 79.2% | 0.1332 |
-| always ask cash price | 1 | 0.0347 | 16.7% | 0.0% | 79.2% | 0.0697 |
-| random question order | 0 | 0.0534 | 4.2% | 0.0% | 79.2% | 0.1332 |
-| random question order | 1 | 0.0452 | 12.5% | 0.0% | 75.0% | 0.0952 |
+| midpoint fill | 0 | 0.0587 | 77.1% | 22.9% | - | - |
+| always ask cash price | 0 | 0.0619 | 4.2% | 0.0% | 83.3% | 0.1813 |
+| always ask cash price | 1 | 0.0442 | 16.7% | 0.0% | 83.3% | 0.1177 |
+| random question order | 0 | 0.0619 | 4.2% | 0.0% | 83.3% | 0.1813 |
+| random question order | 1 | 0.0516 | 10.4% | 0.0% | 79.2% | 0.1383 |
 | model asked directly | 0 | 0.1604 | 37.5% | 58.3% | - | - |
 
 Questions needed for a definite verdict:
 
 | method | decided | mean questions when decided | accuracy once stopped |
-|---|---|---|---|
-| ours | 77.1% | 2.00 | 77.1% |
+| --- | --- | --- | --- |
+| ours | 75.0% | 2.17 | 75.0% |
 | always ask cash price | 16.7% | 0.75 | 16.7% |
-| random question order | 77.1% | 2.54 | 77.1% |
+| random question order | 75.0% | 2.67 | 75.0% |
 
 Our ranges by whether the case has an out-of-range true value:
 
 | subset | n | range coverage | range width |
-|---|---|---|---|
-| all values in range | 22 | 95.5% | 0.1404 |
-| some value outside | 26 | 65.4% | 0.1271 |
+| --- | --- | --- | --- |
+| all values in range | 22 | 100.0% | 0.1980 |
+| some value outside | 26 | 69.2% | 0.1672 |
 
 Cost error and range width are fractions of the price. Decision accuracy counts "can't tell" as not correct; "wrong" is a definite verdict that is false. Our 0-question decision accuracy is low because with no questions we answer "can't tell" rather than guess; `missing=0` and `midpoint fill` always guess a definite verdict, so they are correct more often but also wrong far more often (52.0% and 31.0% wrong in the 200-case run, 64.6% and 25.0% in the 48-case run).
 
@@ -289,14 +289,14 @@ Where a baseline beats us (averages), 200-case run:
 
 Where a baseline beats us (averages), 48-case run:
 
-- `regex parser` beats us on missing-term recall: 1.0000 vs 0.9640
+- `regex parser` beats us on missing-term recall: 1.0000 vs 0.9820
 - `missing=0` beats us on decision accuracy, 0 questions: 0.3542 vs 0.0417
-- `midpoint fill` beats us on cost error / price, 0 questions: 0.0456 vs 0.0534
-- `midpoint fill` beats us on decision accuracy, 0 questions: 0.7500 vs 0.0417
-- `always ask cash price` beats us on cost error / price, 1 question: 0.0347 vs 0.0449
-- `always ask cash price` beats us on range coverage, 1 question: 0.7917 vs 0.7292
-- `always ask cash price` beats us on range width / price, 1 question: 0.0697 vs 0.0888
-- `random question order` beats us on range coverage, 1 question: 0.7500 vs 0.7292
+- `midpoint fill` beats us on cost error / price, 0 questions: 0.0587 vs 0.0619
+- `midpoint fill` beats us on decision accuracy, 0 questions: 0.7708 vs 0.0417
+- `always ask cash price` beats us on cost error / price, 1 question: 0.0442 vs 0.0515
+- `always ask cash price` beats us on range coverage, 1 question: 0.8333 vs 0.7708
+- `always ask cash price` beats us on range width / price, 1 question: 0.1177 vs 0.1295
+- `random question order` beats us on range coverage, 1 question: 0.7917 vs 0.7708
 - `model asked directly` beats us on decision accuracy: 0.3750 vs 0.0417
 
 **Real offers:** not run. 0 of 25 development slots are filled, and the held-out set has not been read. See [`bench/offers/COLLECTING.md`](bench/offers/COLLECTING.md) for what to collect. No real-world accuracy is claimed.

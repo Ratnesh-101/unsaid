@@ -65,23 +65,23 @@ Where a baseline beats us (averages):
 
 26 of the 48 cases have at least one true value outside the generator's in-range bounds. Model extraction ran on the Gemini API with `gemini-3.5-flash-lite`; 0 of 48 calls failed. The model-asked-directly baseline answered 48 of 48.
 
-- Extraction: ours field F1 0.980, missing-term recall 96.4%; regex parser field F1 0.940, missing-term recall 100.0%; model asked directly field F1 0.951, missing-term recall 87.4%.
+- Extraction: ours field F1 0.971, missing-term recall 98.2%; regex parser field F1 0.940, missing-term recall 100.0%; model asked directly field F1 0.951, missing-term recall 87.4%.
 - Estimates and decisions (extraction: model):
-  - Our picker with 0 questions: cost error 0.0534 of price; decision accuracy 4.2%; wrong-decision rate 0.0%; range coverage 79.2%; range width 0.1332.
-  - Our picker with 1 question: cost error 0.0449 of price; decision accuracy 18.8%; wrong-decision rate 0.0%; range coverage 72.9%; range width 0.0888.
-  - Our picker decides 77.1% of cases, with a mean of 2.00 questions when decided, at 77.1% accuracy once stopped.
+  - Our picker with 0 questions: cost error 0.0619 of price; decision accuracy 4.2%; wrong-decision rate 0.0%; range coverage 83.3%; range width 0.1813.
+  - Our picker with 1 question: cost error 0.0515 of price; decision accuracy 16.7%; wrong-decision rate 0.0%; range coverage 77.1%; range width 0.1295.
+  - Our picker decides 75.0% of cases, with a mean of 2.17 questions when decided, at 75.0% accuracy once stopped.
   - Model asked directly (0 questions): cost error 0.1604 of price; decision accuracy 37.5%; wrong-decision rate 58.3%.
 
 Where a baseline beats us (averages):
 
-- regex parser beats us on missing-term recall: 1.0000 vs 0.9640.
+- regex parser beats us on missing-term recall: 1.0000 vs 0.9820.
 - missing=0 beats us on decision accuracy, 0 questions: 0.3542 vs 0.0417.
-- midpoint fill beats us on cost error / price, 0 questions: 0.0456 vs 0.0534.
-- midpoint fill beats us on decision accuracy, 0 questions: 0.7500 vs 0.0417.
-- always ask cash price beats us on cost error / price, 1 question: 0.0347 vs 0.0449.
-- always ask cash price beats us on range coverage, 1 question: 0.7917 vs 0.7292.
-- always ask cash price beats us on range width / price, 1 question: 0.0697 vs 0.0888.
-- random question order beats us on range coverage, 1 question: 0.7500 vs 0.7292.
+- midpoint fill beats us on cost error / price, 0 questions: 0.0587 vs 0.0619.
+- midpoint fill beats us on decision accuracy, 0 questions: 0.7708 vs 0.0417.
+- always ask cash price beats us on cost error / price, 1 question: 0.0442 vs 0.0515.
+- always ask cash price beats us on range coverage, 1 question: 0.8333 vs 0.7708.
+- always ask cash price beats us on range width / price, 1 question: 0.1177 vs 0.1295.
+- random question order beats us on range coverage, 1 question: 0.7917 vs 0.7708.
 - model asked directly beats us on decision accuracy: 0.3750 vs 0.0417.
 
 Real offers (development and held-out): [RESULT: not run. The templates are empty — 0 of 25 development slots filled, and the held-out set has not been read.]
