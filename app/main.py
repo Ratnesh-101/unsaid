@@ -3,7 +3,8 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.datastructures import UploadFile
@@ -21,12 +22,48 @@ SAMPLE_IDS = ("us-deferred", "in-nocost", "disclosed-cheap")
 MAX_FILE = 5 * 1024 * 1024
 MAX_TEXT = 10_000
 MAX_BODY = MAX_FILE + 64 * 1024
+MAX_JSON = 64 * 1024
+JSON_PATHS = ("/api/evaluate", "/api/precheck")
 
 # Keeps uploads in memory: the default spools files over 1 MB to disk.
 MultiPartParser.spool_max_size = MAX_BODY
 
 app = FastAPI(title="Unsaid")
 app.mount("/static", StaticFiles(directory=STATIC, check_dir=False), name="static")
+
+
+class LimitJSONBody:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["path"] not in JSON_PATHS:
+            return await self.app(scope, receive, send)
+        body, more = bytearray(), True
+        while more:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            body += message.get("body", b"")
+            more = message.get("more_body", False)
+            if len(body) > MAX_JSON:
+                response = JSONResponse({"detail": "request body is larger than 64 KB"}, 413)
+                return await response(scope, receive, send)
+        messages = [{"type": "http.request", "body": bytes(body), "more_body": False}]
+
+        async def replay():
+            return messages.pop() if messages else await receive()
+
+        await self.app(scope, replay, send)
+
+
+app.add_middleware(LimitJSONBody)
+
+
+# The default handler echoes the input, which fails to serialise for NaN or Infinity.
+@app.exception_handler(RequestValidationError)
+def invalid_request(request, exc):
+    return JSONResponse({"detail": "invalid input"}, 422)
 
 
 def _page(name):
@@ -147,7 +184,8 @@ def api_evaluate(body: Evaluate):
     try:
         return evaluate(offer, body.known, body.overrides)
     except (ValueError, TypeError, KeyError, AttributeError, OverflowError, ZeroDivisionError) as exc:
-        raise HTTPException(422, str(exc) or "invalid input") from None
+        detail = str(exc).encode("ascii", "backslashreplace").decode("ascii")
+        raise HTTPException(422, detail or "invalid input") from None
 
 
 class Precheck(BaseModel):

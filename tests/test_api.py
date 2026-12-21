@@ -97,3 +97,49 @@ def test_no_key_is_503(no_key):
                      client.post("/api/precheck", json={"text": AD})):
         assert response.status_code == 503
         assert "GEMINI_API_KEY" in response.json()["detail"]
+
+
+def _post_raw(path, content):
+    return client.post(path, content=content, headers={"content-type": "application/json"})
+
+
+@pytest.mark.parametrize("path,content", [
+    ("/api/evaluate", '{"market": NaN, "price": 100, "months": 6}'),
+    ("/api/evaluate", '{"market": "US", "price": 100, "months": Infinity}'),
+    ("/api/precheck", '{"text": NaN}'),
+    ("/api/precheck", '{"sample_id": -Infinity}'),
+])
+def test_non_finite_in_wrong_type_is_422(path, content):
+    response = _post_raw(path, content)
+    assert response.status_code == 422
+    assert response.json() == {"detail": "invalid input"}
+
+
+def test_surrogate_term_name_is_422():
+    response = _post_raw("/api/evaluate",
+                         '{"market": "US", "price": 100, "months": 6, "known": {"\\ud800": 1}}')
+    assert response.status_code == 422
+    assert "\\ud800" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("path", main.JSON_PATHS)
+def test_json_body_limit(path):
+    big = b" " * (64 * 1024 + 1)
+    for content in (big, iter([big[:40_000], big[40_000:]])):
+        response = _post_raw(path, content)
+        assert response.status_code == 413
+        assert "detail" in response.json()
+    exact = b'{"sample_id": "us-deferred"}'.ljust(64 * 1024)
+    assert _post_raw("/api/precheck", exact).status_code == 200
+
+
+def test_json_body_limit_ignores_content_length():
+    response = client.post("/api/precheck", content=b" " * (64 * 1024 + 1),
+                           headers={"content-type": "application/json", "content-length": "2"})
+    assert response.status_code == 413
+
+
+def test_upload_above_json_limit_is_accepted(model):
+    png = PNG + b"0" * (128 * 1024)
+    response = client.post("/api/extract", files={"file": ("a.png", png, "image/png")})
+    assert response.status_code == 200
