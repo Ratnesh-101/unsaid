@@ -1,0 +1,34 @@
+{
+  "id": "in-nocost",
+  "title": "Phone: 6-month no-cost EMI",
+  "market": "IN",
+  "default": false,
+  "ad_text": "FICTIONAL AD (invented brand, not a real offer)\nTarangi Electronics\nZephyra X2 phone at ₹60,000.\nNo-cost EMI for 6 months on select credit cards.\nT&C apply.",
+  "fields": {
+    "price": {
+      "status": "stated",
+      "value": 60000.0,
+      "snippet": "₹60,000"
+    },
+    "months": {
+      "status": "stated",
+      "value": 6,
+      "snippet": "6 months"
+    },
+    "fee": {
+      "status": "missing",
+      "value": null,
+      "snippet": null
+    },
+    "bank_rate": {
+      "status": "missing",
+      "value": null,
+      "snippet": null
+    },
+    "cash_discount": {
+      "status": "missing",
+      "value": null,
+      "snippet": null
+    }
+  }
+}

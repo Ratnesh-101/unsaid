@@ -1,0 +1,44 @@
+{
+  "id": "disclosed-cheap",
+  "title": "Desk set: every term disclosed",
+  "market": "US",
+  "default": false,
+  "ad_text": "FICTIONAL AD (invented brand, not a real offer)\nCobaltree Furnishings\nOak desk set, $1,200.\n0% APR for 12 months. Interest is waived, not deferred.\nPay $100 a month for 12 months.\nNo fees of any kind.\nSame price either way: no discount for paying in full today.",
+  "fields": {
+    "price": {
+      "status": "stated",
+      "value": 1200,
+      "snippet": "$1,200"
+    },
+    "months": {
+      "status": "stated",
+      "value": 12,
+      "snippet": "12 months"
+    },
+    "apr": {
+      "status": "stated",
+      "value": 0,
+      "snippet": "0% APR"
+    },
+    "interest_type": {
+      "status": "stated",
+      "value": "waived",
+      "snippet": "Interest is waived, not deferred"
+    },
+    "fee": {
+      "status": "stated",
+      "value": 0,
+      "snippet": "No fees of any kind"
+    },
+    "monthly_payment": {
+      "status": "stated",
+      "value": 100,
+      "snippet": "$100 a month"
+    },
+    "cash_discount": {
+      "status": "stated",
+      "value": 0,
+      "snippet": "no discount for paying in full today"
+    }
+  }
+}
