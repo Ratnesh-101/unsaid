@@ -279,7 +279,7 @@ Our ranges by whether the case has an out-of-range true value:
 | all values in range | 22 | 100.0% | 0.1980 |
 | some value outside | 26 | 69.2% | 0.1672 |
 
-Cost error and range width are fractions of the price. Decision accuracy counts "can't tell" as not correct; "wrong" is a definite verdict that is false. Our 0-question decision accuracy is low because with no questions we answer "can't tell" rather than guess; `missing=0` and `midpoint fill` always guess a definite verdict, so they are correct more often but also wrong far more often (52.0% and 31.0% wrong in the 200-case run, 64.6% and 25.0% in the 48-case run).
+Cost error and range width are fractions of the price. Decision accuracy counts "can't tell" as not correct; "wrong" is a definite verdict that is false. Our 0-question decision accuracy is low because with no questions we answer "can't tell" rather than guess; `missing=0` and `midpoint fill` always guess a definite verdict, so they are correct more often but also wrong far more often (52.0% and 31.0% wrong in the 200-case run, 64.6% and 22.9% in the 48-case run).
 
 Where a baseline beats us (averages), 200-case run:
 
