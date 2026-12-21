@@ -83,6 +83,41 @@ DISCLAIMER = {
 }
 
 
+METHOD = {
+    "IN": {
+        "fee": "The fee plus 18% GST on it is added to the first instalment.",
+        "bank_rate": "The lender's loan is set so the instalments repay it with interest; 18% GST on each "
+                     "month's interest is added to that month's payment.",
+        "cash_discount": "The discount is not one of the plan's payments: it is what paying in full today "
+                         "would save against the price on the plan.",
+    },
+    "US": {
+        "fee": "The fee is added to the first payment.",
+        "cash_discount": "The discount is not one of the plan's payments: it is what paying in full today "
+                         "would save against the price on the plan.",
+        **dict.fromkeys(("apr", "interest_type", "monthly_payment"),
+                        "Interest builds up each month on the unpaid balance. If interest is deferred and a "
+                        "balance is left when the promotion ends, all of it is charged with the last payment."),
+    },
+}
+ISOLATION = " Other cost terms are stated, assumed or set to zero as listed with each example."
+
+
+def _detail(market, term, offer, result):
+    examples = {}
+    for side in ("low", "high"):
+        flow = result["example_flows"][side]
+        inputs = {k: v for k, v in flow["inputs"].items() if k not in ("alt_choice", "alt_rate")}
+        examples[side] = {"inputs": {"price": offer["price"], "months": offer["months"], **inputs},
+                          "outflows": flow["outflows"], "rows": flow["rows"]}
+    return {
+        "method": METHOD[market][term] + ISOLATION,
+        "assumptions": [{"term": name, "label": LABELS[name], **entry}
+                        for name, entry in result["assumptions_used"].items() if not name.startswith("alt_")],
+        "examples": examples,
+    }
+
+
 def _none(text):
     return {"low": None, "high": None, "text": text}
 
@@ -133,7 +168,8 @@ def _effect(market, term, values):
         "monthly_payment": "Depending on the payment, back-dated interest could add",
     }[term]
     return {"low": low, "high": high,
-            "text": f"{what} {symbol}{low:,.2f} to {symbol}{high:,.2f} (assumed range, this term only)."}
+            "text": f"{what} {symbol}{low:,.2f} to {symbol}{high:,.2f} (assumed range, this term only).",
+            "detail": _detail(market, term, offer, result)}
 
 
 def build_report(extraction: dict, ad_text: str) -> dict:

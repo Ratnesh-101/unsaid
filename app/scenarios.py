@@ -14,6 +14,7 @@ MAX_MONEY = 1e12
 MAX_RATE = 100.0
 MAX_MONTHS = 600
 TOLERANCE = 0.005
+RATE_POINTS = 3
 
 
 def _number(name, value, limit):
@@ -42,14 +43,17 @@ def _term_value(name, value, price):
     return value
 
 
-def _assumed_values(name, entry, price, months, points):
+def _assumed_values(name, entry, default_low, price, months, points):
     low, high = entry["low"], entry["high"]
     if entry["unit"] == "fraction_of_price":
         low = low * price
         high = None if high is None else high * price
     if name == "monthly_payment":
-        high = price / months if high is None else high
-        low = min(low, 0.5 * price / months)
+        # the half-payment cap belongs to the shipped default only; an edited low is used as entered
+        edited = entry["low"] != default_low
+        if not edited:
+            low = min(low, 0.5 * price / months, math.inf if high is None else high)
+        high = max(price / months, low) if high is None else high
     return _spread(low, high, points)
 
 
@@ -86,13 +90,12 @@ def _width(rows):
 
 
 def _verdict(advantages):
-    if all(a > TOLERANCE for a in advantages):
-        return "pay_now"
-    if all(a < -TOLERANCE for a in advantages):
-        return "plan"
-    if all(abs(a) <= TOLERANCE for a in advantages):
-        return "same"
-    return "cant_tell"
+    pay_now = any(a > TOLERANCE for a in advantages)
+    plan = any(a < -TOLERANCE for a in advantages)
+    if pay_now and plan:
+        return "cant_tell"
+    # ties count for neither side: "plan" means never dearer and sometimes cheaper
+    return "pay_now" if pay_now else "plan" if plan else "same"
 
 
 def _pick(scenarios, grid, unknowns, verdict):
@@ -153,29 +156,35 @@ def evaluate(offer, known=None, overrides=None, points=5):
         if name == "interest_type":
             grid[name] = list(INTEREST_TYPES)
         else:
-            grid[name] = _assumed_values(name, entries[name], price, months, points)
+            default_low = assumptions.merged(market)[name]["low"]
+            grid[name] = _assumed_values(name, entries[name], default_low, price, months, points)
             used.append(name)
 
     choice, alt_rate = known.get("alt_choice"), known.get("alt_rate")
     if choice is not None and choice not in ALTS:
         raise ValueError("alt_choice must be savings, borrow or card")
-    midpoint = {c: (entries[f"alt_{c}"]["low"] + entries[f"alt_{c}"]["high"]) / 2 for c in ALTS}
     if alt_rate is not None:
         alt_rate = _number("alt_rate", alt_rate, MAX_RATE)
-        grid["alt_choice"] = [choice or "custom"]
-        midpoint[grid["alt_choice"][0]] = alt_rate
-    elif choice is not None:
-        grid["alt_choice"] = [choice]
-        used.append(f"alt_{choice}")
+        choices = [choice or "custom"]
+        rates = {choices[0]: [alt_rate]}
     else:
-        grid["alt_choice"] = list(ALTS)
-        unknowns.append("alt_choice")
-        used.extend(f"alt_{c}" for c in ALTS)
+        choices = [choice] if choice is not None else list(ALTS)
+        ranges = {c: (entries[f"alt_{c}"]["low"], entries[f"alt_{c}"]["high"]) for c in choices}
+        # same number of rates for every choice, so no choice gets extra weight
+        count = 1 if all(low == high for low, high in ranges.values()) else RATE_POINTS
+        rates = {c: _spread(low, high, count) if low != high else [float(low)] * count
+                 for c, (low, high) in ranges.items()}
+        used.extend(f"alt_{c}" for c in choices)
+        if choice is None:
+            unknowns.append("alt_choice")
 
     names = list(grid)
-    flows_cache, apr_cache, scenarios = {}, {}, []
-    for combo in itertools.product(*(grid[n] for n in names)):
-        inputs = dict(zip(names, combo))
+    grid["alt_choice"] = choices
+    alternatives = [(c, rate) for c in choices for rate in rates[c]]
+    flows_cache, apr_cache, pv_cache, scenarios = {}, {}, {}, []
+    for combo in itertools.product(*(grid[n] for n in names), alternatives):
+        choice_name, rate = combo[-1]
+        inputs = dict(zip(names, combo), alt_choice=choice_name)
         key = tuple(inputs.get(n) for n in ("interest_type", "fee", "bank_rate", "apr", "monthly_payment"))
         if key[0] == "waived":
             key = key[:2]
@@ -183,7 +192,8 @@ def evaluate(offer, known=None, overrides=None, points=5):
             flows_cache[key] = _flows(market, price, months, inputs)
         outflows, rows = flows_cache[key]
         discount = inputs["cash_discount"]
-        rate = midpoint[inputs["alt_choice"]]
+        if (key, rate) not in pv_cache:
+            pv_cache[key, rate] = engine.present_value(outflows, rate)
         charges = sum(outflows) - price
         apr = None
         if discount < price:
@@ -195,12 +205,12 @@ def evaluate(offer, known=None, overrides=None, points=5):
             "alt_rate": rate,
             "outflows": outflows,
             "rows": rows,
-            "advantage": engine.present_value(outflows, rate) - (price - discount),
+            "advantage": pv_cache[key, rate] - (price - discount),
             "charges": charges,
             "discount": discount,
             "total_cost": charges + discount,
             "apr": apr,
-            "break_even": engine.break_even_discount(price, outflows, rate),
+            "break_even": price - pv_cache[key, rate],
         })
 
     def span(field):

@@ -76,7 +76,7 @@ def test_everything_known():
 
 def test_nothing_known():
     r = scenarios.evaluate(IN)
-    assert r["n_scenarios"] == 5 * 5 * 5 * 3
+    assert r["n_scenarios"] == 5 * 5 * 5 * 9
     assert r["unknowns"] == ["fee", "bank_rate", "cash_discount", "alt_choice"]
     assert r["verdict"] == "cant_tell"
     assert 0 < r["share_pay_now"] < 1
@@ -89,7 +89,7 @@ def test_nothing_known():
     json.dumps(r, allow_nan=False)
 
     u = scenarios.evaluate(US)
-    assert u["n_scenarios"] == 2 * 5 * 1 * 5 * 5 * 3
+    assert u["n_scenarios"] == 2 * 5 * 5 * 5 * 5 * 9
     assert u["unknowns"] == ["interest_type", "apr", "fee", "monthly_payment", "cash_discount", "alt_choice"]
     json.dumps(u, allow_nan=False)
 
@@ -103,14 +103,64 @@ def test_unknown_is_not_zero():
 
 def test_override_low_equals_high():
     r = scenarios.evaluate(IN, overrides={"fee": {"low": 199, "high": 199}})
-    assert r["n_scenarios"] == 5 * 5 * 3
+    assert r["n_scenarios"] == 5 * 5 * 9
     assert r["assumptions_used"]["fee"]["status"] == "edited by you"
 
 
-def test_known_alt_choice_uses_midpoint():
-    r = scenarios.evaluate(offer(IN, fee=199, bank_rate=0.16, cash_discount=0), {"alt_choice": "card"})
-    assert r["n_scenarios"] == 1
-    assert r["example_flows"]["mid"]["inputs"]["alt_rate"] == pytest.approx(0.375)
+def test_known_alt_choice_covers_its_whole_range():
+    base = offer(IN, fee=199, bank_rate=0.16, cash_discount=0)
+    r = scenarios.evaluate(base, {"alt_choice": "card"})
+    assert r["n_scenarios"] == 3
+    assert r["unknowns"] == []
+    ends = [scenarios.evaluate(base, {"alt_rate": rate})["break_even_min"] for rate in (0.3, 0.45)]
+    assert [r["break_even_min"], r["break_even_max"]] == pytest.approx(sorted(ends))
+
+
+def test_edited_rate_range_changes_the_verdict():
+    base = offer(IN, fee=199, bank_rate=0.16, cash_discount=0)
+    assert scenarios.evaluate(base, {"alt_choice": "card"})["verdict"] == "plan"
+    wide = scenarios.evaluate(base, {"alt_choice": "card"}, {"alt_card": {"low": 0, "high": 0.75}})
+    assert wide["verdict"] == "cant_tell"
+
+
+def test_picker_groups_rates_by_choice():
+    r = scenarios.evaluate(offer(IN, fee=199, bank_rate=0.16, cash_discount=1000))
+    assert r["question"]["term"] == "alt_choice"
+    assert r["question"]["options"] == ["savings", "borrow", "card"]
+    assert r["question"]["reduction"] > 0
+
+
+def test_point_range_keeps_choices_equally_weighted():
+    r = scenarios.evaluate(offer(IN, fee=0, bank_rate=0.16, cash_discount=0),
+                           overrides={"alt_card": {"low": 0.4, "high": 0.4}})
+    assert r["n_scenarios"] == 9
+
+
+def test_unknown_us_fee_is_not_zero():
+    r = scenarios.evaluate(offer(US, interest_type="waived", cash_discount=0), {"alt_rate": 0})
+    assert (r["charges_min"], r["charges_max"]) == pytest.approx((0, 50))
+    assert r["assumptions_used"]["fee"]["status"] == "unverified"
+
+
+def test_tie_at_zero_rate_still_counts_as_plan():
+    r = scenarios.evaluate(offer(US, interest_type="waived", fee=0, cash_discount=0), {"alt_choice": "savings"})
+    assert r["verdict"] == "plan"
+    assert r["advantage_max"] == pytest.approx(0, abs=0.005)
+
+
+def test_edited_payment_low_is_not_capped():
+    base = offer(US, interest_type="deferred", apr=0.3, fee=0, cash_discount=0)
+    default = scenarios.evaluate(base, {"alt_rate": 0})
+    assert default["charges_max"] > 0
+    for high in (None, 0.1):
+        edited = scenarios.evaluate(base, {"alt_rate": 0}, {"monthly_payment": {"low": 0.0834, "high": high}})
+        assert edited["charges_max"] == pytest.approx(0, abs=0.01)
+
+
+def test_default_payment_low_stays_capped():
+    base = {**US, "months": 48}
+    r = scenarios.evaluate(offer(base, interest_type="deferred", apr=0.3, fee=0, cash_discount=0), {"alt_rate": 0})
+    assert r["question"]["options"][0] == pytest.approx(0.5 * 1200 / 48)
 
 
 def test_picker_prefers_decision_over_width():

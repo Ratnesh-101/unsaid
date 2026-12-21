@@ -35,7 +35,7 @@ const QUESTIONS = {
 };
 const CHOICES = {
   alt_choice: [['savings', 'Use savings'], ['borrow', 'Borrow'], ['card', 'Carry a card balance']],
-  interest_type: [['deferred', 'Deferred: charged back'], ['waived', 'Waived: not charged back']],
+  interest_type: [['deferred', 'Deferred'], ['waived', 'Waived']],
 };
 const RATES = ['bank_rate', 'apr', 'alt_rate', 'alt_savings', 'alt_borrow', 'alt_card'];
 
@@ -70,6 +70,29 @@ function show(name, v) {
 function fail(message) {
   $('error').textContent = message || '';
   $('error').hidden = !message;
+  if (message) $('error').scrollIntoView({ block: 'nearest' });
+}
+
+function clearFieldError(control) {
+  const id = control.id + '-err';
+  control.removeAttribute('aria-invalid');
+  if ($(id)) $(id).remove();
+  const rest = (control.getAttribute('aria-describedby') || '').split(' ').filter(x => x && x !== id).join(' ');
+  if (rest) control.setAttribute('aria-describedby', rest);
+  else control.removeAttribute('aria-describedby');
+}
+
+function fieldError(control, message, box) {
+  clearFieldError(control);
+  const id = control.id + '-err';
+  box.append(h('p', { class: 'field-error', id, role: 'alert' }, message));
+  control.setAttribute('aria-invalid', 'true');
+  control.setAttribute('aria-describedby', ((control.getAttribute('aria-describedby') || '') + ' ' + id).trim());
+}
+
+function showInvalid(control) {
+  control.focus({ preventScroll: true });
+  control.scrollIntoView({ block: 'center' });
 }
 const announce = text => { $('live').textContent = text; };
 
@@ -134,8 +157,10 @@ function toInput(name, v) {
 function fromInput(name, text) {
   if (text === '') return null;
   if (CHOICES[name]) return text;
-  const n = Number(text.replace(/[,\s₹$%]/g, ''));
-  if (!Number.isFinite(n) || n < 0 || text.trim() === '') return NaN;
+  const bare = text.replace(/[,\s₹$%]/g, '');
+  if (bare === '' || (!RATES.includes(name) && text.includes('%'))) return NaN;
+  const n = Number(bare);
+  if (!Number.isFinite(n) || n < 0) return NaN;
   return RATES.includes(name) ? round(n / 100) : n;
 }
 
@@ -203,7 +228,7 @@ function describeSlot(name) {
 function edited(name) {
   delete state.answers[name];
   state.skipped.delete(name);
-  $('f-' + name).removeAttribute('aria-invalid');
+  clearFieldError($('f-' + name));
   describeSlot(name);
   if (state.result) {
     state.seq++;
@@ -212,6 +237,8 @@ function edited(name) {
     state.scale = 0;
     $('stale').hidden = false;
     $('fresh').hidden = true;
+    lockAssumptions();
+    announce($('stale').textContent);
   }
 }
 
@@ -226,12 +253,17 @@ function readOffer() {
     if (name === 'price') { price = v; invalid = !(v > 0); }
     else if (name === 'months') { months = v; invalid = !(Number.isInteger(v) && v > 0); }
     else terms[name] = v;
-    control.toggleAttribute('aria-invalid', invalid);
-    if (invalid) { control.setAttribute('aria-invalid', 'true'); bad.push(name); }
+    clearFieldError(control);
+    if (invalid) {
+      fieldError(control, name === 'price' ? 'Enter a price above zero.'
+        : name === 'months' ? 'Enter the number of months, a whole number of 1 or more.'
+          : 'Enter a number of zero or more' + (RATES.includes(name) ? '' : ', without %') + ', or leave it empty.', $('f-' + name + '-slot'));
+      bad.push(control);
+    }
   }
   if (bad.length) {
-    fail('Please check: ' + bad.map(n => LABELS[n]).join(', ') + '. Price and months are needed; other blanks may stay empty, and numbers cannot be negative.');
-    $('f-' + bad[0]).focus();
+    fail('');
+    showInvalid(bad[0]);
     return null;
   }
   return { market: market(), price, months, terms };
@@ -282,20 +314,23 @@ function headline(r) {
   const cost = span(r.cost_min, r.cost_max, money, 'extra cost of the plan');
   const apr = num(r.apr_min) && num(r.apr_max)
     ? [' (nominal APR ', ...span(r.apr_min, r.apr_max, percent, 'nominal APR'), ')'] : [];
-  const open = (r.unknowns || []).length > 0;
+  const open = (r.unknowns || []).length > 0 || Object.keys(r.assumptions_used || {}).length > 0;
+  const when = open ? ' for every value tested in what is still open.' : ' when these terms apply.';
   const start = money(r.cost_max) === money(0)
-    ? ['The plan costs nothing more than paying now', ...apr]
-    : ['The plan costs ', ...cost, ' more than paying now', ...apr];
+    ? ['Before counting what your money could earn, the plan adds no charges and loses no discount', ...apr]
+    : ['Before counting what your money could earn, charges and lost discount are ', ...cost, ...apr];
+  const then = '; after counting it, ';
   if (r.verdict === 'pay_now') {
-    return [...start, ', and once the value of keeping your money is counted, paying now costs less ' +
-      (open ? 'for every value tested in the blanks still open.' : 'when these terms apply.')];
+    const tie = r.advantage_min <= 0.005;
+    return [...start, then + 'paying now costs ' + (tie ? 'the same or less' : 'less') + when];
   }
   if (r.verdict === 'plan') {
-    return [...start, ', but once the value of keeping your money is counted, paying over time costs less ' +
-      (open ? 'for every value tested in the blanks still open.' : 'when these terms apply.')];
+    const tie = r.advantage_max >= -0.005;
+    return [...start, then + 'paying over time costs ' + (tie ? 'the same or less' : 'less') + when];
   }
-  if (r.verdict === 'same') return [...start, ', and once the value of keeping your money is counted, both ways cost about the same when these terms apply.'];
-  return ['Can’t tell yet: the plan costs ', ...cost, ' more than paying now', ...apr, ', and which way costs less depends on the blanks still open.'];
+  if (r.verdict === 'same') return [...start, then + 'both ways cost about the same' + when];
+  return ['Can’t tell yet: before counting what your money could earn, charges and lost discount are ', ...cost, ...apr,
+    then + 'either way could cost less.'];
 }
 
 function renderBreakEven(r) {
@@ -308,9 +343,9 @@ function renderBreakEven(r) {
   if (hi < 0) text = ['Paying now costs less even with no discount, in every combination tested.'];
   else if (money(lo) === money(hi)) text = ['Paying now costs less if the discount for paying now is more than ', b(hi, 'break-even discount', 'mid'), '.'];
   else if (lo <= 0) text = ['Paying now costs less in every combination if the discount for paying now is more than ', b(hi, 'highest break-even discount', 'high'),
-    '. Below that, it depends on the blanks.'];
+    '. Below that, it depends on what is still open.'];
   else text = ['Paying now costs less in every combination if the discount for paying now is more than ', b(hi, 'highest break-even discount', 'high'),
-    '. Under ', b(lo, 'lowest break-even discount', 'low'), ' it does not. In between, it depends on the blanks.'];
+    '. Under ', b(lo, 'lowest break-even discount', 'low'), ' it does not. In between, it depends on what is still open.'];
   box.append(h('div', { class: 'breakeven' }, h('h3', {}, 'The discount that would settle it'), h('p', {}, text)));
 }
 
@@ -377,6 +412,12 @@ function nextQuestion(r) {
   return term ? { term, best: false } : null;
 }
 
+function why(q) {
+  if (q.reduction > 1e-9) return 'Asked first because, of the open blanks, it is the one most likely to change the answer.';
+  if (q.width_reduction >= 0.005) return 'Asked first because it would narrow the cost range.';
+  return 'A blank that is still open.';
+}
+
 function renderQuestion(r) {
   const box = $('question');
   box.textContent = '';
@@ -385,6 +426,7 @@ function renderQuestion(r) {
   if (!q) {
     let text;
     if (skipped.length) text = 'No more questions. The range stays as wide as what you don’t know: ' + skipped.map(t => LABELS[t] || t).join(', ') + '.';
+    else if (r.verdict === 'cant_tell' && !(r.unknowns || []).length) text = 'Every blank is filled, but the rate on your money is still a range, and the answer changes within it.';
     else if ((r.unknowns || []).length) text = 'No question left that would change the picture much.';
     else text = 'Every blank is filled.';
     box.append(h('h3', { id: 'q-title', tabindex: '-1' }, r.verdict === 'cant_tell' ? 'Can’t tell yet' : 'No more questions'), h('p', {}, text));
@@ -395,7 +437,7 @@ function renderQuestion(r) {
   }
   const { term } = q;
   box.append(h('h3', { id: 'q-title', tabindex: '-1' }, QUESTIONS[term] || LABELS[term] || term),
-    h('p', { class: 'why' }, q.best ? 'Asked first because, of the open blanks, it is the one most likely to change the answer.' : 'Another blank that is still open.'));
+    h('p', { class: 'why' }, q.best ? why(r.question) : 'Another blank that is still open.'));
   const idk = h('button', {
     type: 'button', class: 'idk',
     onclick: () => { state.skipped.add(term); renderQuestion(r); $('q-title').focus(); announce('Skipped. ' + $('q-title').textContent); },
@@ -406,20 +448,48 @@ function renderQuestion(r) {
     return;
   }
   const rate = RATES.includes(term);
-  const input = h('input', { id: 'q-input', type: 'text', inputmode: 'decimal', autocomplete: 'off' });
+  const input = h('input', { id: 'q-input', type: 'text', inputmode: 'decimal', autocomplete: 'off', oninput: () => clearFieldError(input) });
   box.append(h('form', {
     class: 'answer-row', novalidate: true,
     onsubmit: e => {
       e.preventDefault();
       const v = fromInput(term, input.value.trim());
-      if (v === null || Number.isNaN(v)) { input.setAttribute('aria-invalid', 'true'); fail('Enter a number of zero or more, or choose “I don’t know”.'); input.focus(); return; }
+      if (v === null || Number.isNaN(v)) { fieldError(input, 'Enter a number of zero or more, or choose “I don’t know”.', e.target); showInvalid(input); return; }
       answer(term, v);
     },
   }, h('label', { for: 'q-input' }, rate ? 'Percent a year' : 'Amount in ' + (market() === 'US' ? 'dollars' : 'rupees'), input),
     h('button', { type: 'submit' }, 'Answer'), idk));
 }
 
+const VERDICTS = { pay_now: 'Paying now costs less', plan: 'Paying over time costs less', same: 'About the same', cant_tell: 'Can’t tell yet' };
+
+function renderChange(was, now) {
+  const same = k => Math.abs(was[k] - now[k]) < 0.005;
+  const costSame = ['cost_min', 'cost_max', 'charges_min', 'charges_max', 'discount_min', 'discount_max'].every(same);
+  const sideSame = same('advantage_min') && same('advantage_max');
+  const note = !costSame ? 'The cost range changed. Dashed outlines show it before your answers.'
+    : sideSame ? 'Cost unchanged by this answer.' : 'Cost unchanged; this affects which way is cheaper.';
+  const top = Math.max(...[was, now].flatMap(r => [Math.abs(r.advantage_min), Math.abs(r.advantage_max)]), 1);
+  const row = (r, label, fill) => {
+    const from = 50 + r.advantage_min / top * 49, to = 50 + r.advantage_max / top * 49;
+    return h('div', { class: 'side-row' }, h('span', {}, label + ': ', h('strong', {}, VERDICTS[r.verdict])),
+      s('svg', { 'aria-hidden': 'true', focusable: 'false' },
+        s('line', { x1: '50%', x2: '50%', y1: 0, y2: 18, stroke: '#17150f', 'stroke-width': 2 }),
+        s('rect', { y: 4, height: 10, x: from + '%', width: Math.max(to - from, 0.8) + '%', fill, stroke: '#17150f', 'stroke-width': 1.5 })));
+  };
+  $('change').append(h('p', {}, h('strong', {}, note)), row(was, 'Before', '#fffdf7'), row(now, 'Now', '#17150f'),
+    h('p', { class: 'side-axis', 'aria-hidden': 'true' }, h('span', {}, '← paying over time cheaper'), h('span', {}, 'paying now cheaper →')));
+  announce(note + ' Before: ' + VERDICTS[was.verdict] + '. Now: ' + VERDICTS[now.verdict] + '.');
+}
+
+function showCosts() {
+  const box = $('bars').parentElement;
+  const { top, bottom } = box.getBoundingClientRect();
+  if (top < 0 || bottom > window.innerHeight) box.scrollIntoView({ block: 'start' });
+}
+
 async function answer(term, value) {
+  const before = state.result;
   state.answers[term] = value;
   const control = $('f-' + term);
   if (control) control.value = toInput(term, value);
@@ -430,6 +500,8 @@ async function answer(term, value) {
   }
   if (control) describeSlot(term);
   $('q-title').focus({ preventScroll: true });
+  renderChange(before, state.result);
+  showCosts();
 }
 
 function renderAnswered() {
@@ -438,15 +510,19 @@ function renderAnswered() {
   const entries = Object.entries(state.answers);
   if (!entries.length) return;
   box.append(h('h3', { class: 'vh' }, 'Your answers'), h('ul', { class: 'answered' }, entries.map(([term, v]) =>
-    h('li', {}, h('span', {}, (LABELS[term] || term) + ': ', h('strong', {}, show(term, v))),
+    h('li', {}, h('span', {}, (LABELS[term] || term) + ': ',
+      h('strong', {}, CHOICES[term] ? show(term, v) : numButton(show(term, v), LABELS[term] || term, 'mid'))),
       h('button', {
-        type: 'button', 'aria-label': 'Remove your answer for ' + (LABELS[term] || term),
+        type: 'button', 'aria-label': 'Undo your answer for ' + (LABELS[term] || term),
         onclick: async () => {
           delete state.answers[term];
           const control = $('f-' + term);
           if (control) { control.value = ''; describeSlot(term); }
           state.baseline = null;
-          if (await calculate()) $('q-title').focus({ preventScroll: true });
+          if (await calculate()) {
+            $('q-title').focus({ preventScroll: true });
+            showCosts();
+          }
         },
       }, 'Undo')))));
 }
@@ -457,12 +533,14 @@ function renderResult() {
   $('output').hidden = false;
   $('stale').hidden = true;
   $('fresh').hidden = false;
+  $('change').textContent = '';
   $('headline').textContent = '';
   $('headline').append(...headline(r));
   renderBreakEven(r);
   renderBars(r);
   renderQuestion(r);
   renderAnswered();
+  lockAssumptions();
   const share = $('share');
   share.textContent = '';
   if (num(r.share_pay_now) && r.n_scenarios > 1) {
@@ -565,7 +643,8 @@ function renderAssumptionForm() {
     const unit = e.unit === 'money' ? (market() === 'US' ? '$' : '₹') : e.unit === 'fraction_of_price' ? '% of price' : '% a year';
     const input = (side) => h('label', {}, (side === 'low' ? 'Low' : 'High') + ' (' + unit + ')',
       h('input', {
-        type: 'text', inputmode: 'decimal', name: term + '.' + side,
+        type: 'text', inputmode: 'decimal', id: 'a-' + term + '-' + side, name: term + '.' + side,
+        oninput: e => clearFieldError(e.target),
         value: current[side] === null ? '' : String(round(current[side] * scaleOf(e.unit))),
         placeholder: e[side] === null ? 'price ÷ months' : null,
       }));
@@ -573,17 +652,33 @@ function renderAssumptionForm() {
       h('div', { class: 'pair' }, input('low'), input('high')),
       h('p', {}, (state.overrides[term] ? 'Edited by you. ' : 'Unverified, no source. ') + (e.note || ''))));
   }
-  form.append(h('div', { class: 'actions' }, h('button', { type: 'submit' }, 'Apply ranges'),
-    h('button', { type: 'button', onclick: () => applyOverrides({}) }, 'Reset to defaults')));
+  form.append(h('div', { class: 'actions' }, h('button', { type: 'submit', id: 'assume-apply' }, 'Apply ranges'),
+    h('button', { type: 'button', id: 'assume-reset', onclick: () => applyOverrides({}) }, 'Reset to defaults')),
+    h('p', { id: 'assume-locked' }, 'Confirm the blanks first; ranges can be applied after that.'));
+  lockAssumptions();
+}
+
+// ranges are applied only to blanks the user has confirmed
+function lockAssumptions() {
+  for (const b of $('assume-form').querySelectorAll('button')) b.disabled = !state.result;
+  const note = $('assume-locked');
+  if (note) note.hidden = !!state.result;
 }
 
 async function applyOverrides(next) {
+  if (!state.result) return false;
   const previous = state.overrides;
+  const focused = $('assume-form').contains(document.activeElement) ? document.activeElement.id : 'assume-apply';
   state.overrides = next;
   state.baseline = null;
   state.scale = 0;
-  if (await calculate()) renderAssumptionForm();
-  else state.overrides = previous;
+  if (!await calculate()) {
+    state.overrides = previous;
+    return false;
+  }
+  renderAssumptionForm();
+  $(focused).focus({ preventScroll: true });
+  return true;
 }
 
 $('assume-form').addEventListener('submit', e => {
@@ -598,14 +693,15 @@ $('assume-form').addEventListener('submit', e => {
       return Number(text) / scaleOf(entry.unit);
     });
     if (!(Number.isFinite(low) && low >= 0 && (high === null || (Number.isFinite(high) && low <= high)))) {
-      fail((LABELS[term] || term) + ': enter a low and a high, zero or more, with low not above high.');
-      e.target.elements[term + '.low'].focus();
+      const control = e.target.elements[term + '.low'];
+      fieldError(control, (LABELS[term] || term) + ': enter a low and a high, zero or more, with low not above high.', control.closest('fieldset'));
+      showInvalid(control);
       return;
     }
     const tidy = v => v === null ? null : round(v);
     if (tidy(low) !== tidy(entry.low) || tidy(high) !== tidy(entry.high)) next[term] = { low: tidy(low), high: tidy(high) };
   }
-  applyOverrides(next).then(() => announce('Ranges applied. ' + $('headline').textContent));
+  applyOverrides(next).then(ok => { if (ok) announce('Ranges applied. ' + $('headline').textContent); });
 });
 
 /* ---- wiring ---- */
@@ -629,7 +725,8 @@ $('own-form').addEventListener('submit', async e => {
   const form = new FormData();
   if (file) form.append('file', file); else form.append('text', text);
   const button = e.target.querySelector('button');
-  button.disabled = true;
+  if (button.getAttribute('aria-disabled') === 'true') return;
+  button.setAttribute('aria-disabled', 'true');
   status.textContent = 'Reading the offer…';
   try {
     const data = await api('/api/extract', { method: 'POST', body: form });
@@ -644,7 +741,7 @@ $('own-form').addEventListener('submit', async e => {
       ? 'Reading your own offer needs a model key on the server (' + err.message + '). The sample offers work without one.'
       : err.message;
   } finally {
-    button.disabled = false;
+    button.removeAttribute('aria-disabled');
   }
 });
 

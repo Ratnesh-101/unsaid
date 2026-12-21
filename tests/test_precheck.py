@@ -28,6 +28,22 @@ def test_india_effects_match_engine():
     assert terms["cash_discount"]["effect"]["high"] == pytest.approx(6000)
 
 
+@pytest.mark.parametrize("market", ["IN", "US"])
+def test_every_amount_has_its_range_and_flows(market):
+    stated = {"price": 1200, "months": 12} | ({"interest_type": "deferred"} if market == "US" else {})
+    for item in build_report(extraction(market, **stated), "")["missing"]:
+        effect = item["effect"]
+        detail = effect["detail"]
+        assert detail["method"]
+        assert item["term"] == "interest_type" or item["term"] in {a["term"] for a in detail["assumptions"]}
+        assert all(a["status"] == "unverified" and a["note"] for a in detail["assumptions"])
+        for side in ("low", "high"):
+            flow = detail["examples"][side]
+            cost = (flow["inputs"]["cash_discount"] if item["term"] == "cash_discount"
+                    else sum(flow["outflows"]) - 1200)
+            assert cost == pytest.approx(effect[side], abs=0.01)
+
+
 def test_stated_terms_are_not_listed():
     report = build_report(extraction("IN", price=60000, months=6, fee=199, bank_rate=0.16, cash_discount=0), "")
     assert report["missing"] == []
@@ -49,12 +65,12 @@ def test_ambiguous_is_reported_and_not_used():
     assert fee["effect"]["high"] == pytest.approx(1.18 * 999)
 
 
-def test_us_deferred_interest_and_uncomputable_fee():
+def test_us_deferred_interest_and_assumed_fee():
     data = extraction("US", price=1200, months=12, interest_type="deferred", monthly_payment=90)
     terms = by_term(build_report(data, ""))
     top = engine.us_deferred(1200, 12, 0.36, 90)["back_interest"]
     assert terms["apr"]["effect"]["high"] == pytest.approx(top)
-    assert terms["fee"]["effect"]["high"] is None
+    assert terms["fee"]["effect"]["high"] == pytest.approx(50)
 
 
 def test_us_waived_apr_is_null():
