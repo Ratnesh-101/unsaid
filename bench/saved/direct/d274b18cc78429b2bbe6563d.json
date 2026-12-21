@@ -1,0 +1,1 @@
+{"model": "gemini-3.5-flash-lite", "output": {"fields": [{"name": "price", "status": "stated", "value": "89000"}, {"name": "months", "status": "stated", "value": "12"}, {"name": "fee", "status": "stated", "value": "420"}, {"name": "bank_rate", "status": "missing"}, {"name": "cash_discount", "status": "missing"}], "total_cost": 420.0, "decision": "pay_now"}}
