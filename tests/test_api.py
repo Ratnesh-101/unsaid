@@ -1,0 +1,99 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from app import main, vision
+
+client = TestClient(main.app)
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
+AD = "Sofa $1,200.\r\nPay over 12 months."
+
+
+@pytest.fixture
+def model(monkeypatch):
+    def complete_json(prompt, schema, image_bytes=None, mime=None):
+        return {"market": "US", "fields": {
+            "price": {"status": "stated", "value": 1200, "snippet": "$1,200"},
+            "months": {"status": "stated", "value": 12, "snippet": "12 months"}}}
+
+    monkeypatch.setattr(vision, "complete_json", complete_json)
+
+
+@pytest.fixture
+def no_key(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+
+def test_samples_work_without_key(no_key):
+    listing = client.get("/api/samples").json()
+    assert [s["id"] for s in listing] == list(main.SAMPLE_IDS)
+    assert [s["id"] for s in listing if s["default"]] == ["us-deferred"]
+    for item in listing:
+        sample = client.get(f"/api/samples/{item['id']}").json()
+        assert set(sample) == {"id", "title", "market", "ad_text", "fields"}
+        report = client.post("/api/precheck", json={"sample_id": item["id"]})
+        assert report.status_code == 200
+        assert report.json()["market"] == item["market"]
+    assert client.get("/api/samples/nope").status_code == 404
+    assert client.get("/api/assumptions").json()["version"] == "1"
+
+
+@pytest.mark.parametrize("sample_id", main.SAMPLE_IDS)
+def test_confirmed_sample_evaluates(sample_id):
+    sample = client.get(f"/api/samples/{sample_id}").json()
+    values = {k: v["value"] for k, v in sample["fields"].items()}
+    payload = {"market": sample["market"], "price": values.pop("price"),
+               "months": values.pop("months"), "terms": values}
+    response = client.post("/api/evaluate", json=payload)
+    assert response.status_code == 200, response.text
+    verdict = response.json()["verdict"]
+    if sample_id == "disclosed-cheap":
+        assert verdict == "plan"
+
+
+@pytest.mark.parametrize("payload", [
+    {}, {"market": "US", "price": -1, "months": 12}, {"market": "US", "price": 100, "months": 0},
+    {"market": "XX", "price": 100, "months": 6}, {"market": "US", "price": 100, "months": 100000},
+    {"market": "IN", "price": 100, "months": 6, "terms": {"fee": "abc"}},
+    {"market": "IN", "price": 100, "months": 6, "overrides": {"fee": {"low": 5, "high": 1}}},
+])
+def test_evaluate_rejects_invalid(payload):
+    response = client.post("/api/evaluate", json=payload)
+    assert response.status_code == 422
+    assert "detail" in response.json()
+
+
+def test_extract_text_and_image(model):
+    body = client.post("/api/extract", files={"text": (None, AD)}).json()
+    assert body["ad_text"] == AD.replace("\r\n", "\n")
+    assert body["fields"]["price"]["status"] == "stated"
+    body = client.post("/api/extract", files={"file": ("a.png", PNG, "image/png")}).json()
+    assert body["ad_text"] is None
+    assert client.post("/api/precheck", json={"text": AD}).status_code == 200
+
+
+@pytest.mark.parametrize("files,status", [
+    ({"file": ("a.gif", b"GIF89a0000", "image/gif")}, 415),
+    ({"file": ("a.png", b"not an image", "image/png")}, 415),
+    ({"file": ("a.jpg", PNG, "image/jpeg")}, 415),
+    ({"file": ("a.png", PNG + b"0" * main.MAX_FILE, "image/png")}, 413),
+    ({"file": ("a.png", b"0" * (main.MAX_BODY + 1), "image/png")}, 413),
+    ({"text": (None, "x" * 10_001)}, 413),
+    ({"text": (None, "  ")}, 400),
+    ({"other": (None, "x")}, 400),
+    ({"text": (None, "x"), "file": ("a.png", PNG, "image/png")}, 400),
+])
+def test_extract_limits(model, files, status):
+    response = client.post("/api/extract", files=files)
+    assert response.status_code == status
+    assert "detail" in response.json()
+
+
+def test_exact_text_limit_is_accepted(model):
+    assert client.post("/api/extract", files={"text": (None, "x" * 10_000)}).status_code == 200
+
+
+def test_no_key_is_503(no_key):
+    for response in (client.post("/api/extract", files={"text": (None, AD)}),
+                     client.post("/api/precheck", json={"text": AD})):
+        assert response.status_code == 503
+        assert "GEMINI_API_KEY" in response.json()["detail"]

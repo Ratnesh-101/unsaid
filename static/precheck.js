@@ -1,0 +1,97 @@
+'use strict';
+
+const $ = id => document.getElementById(id);
+
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false));
+  return el;
+}
+
+async function api(url, options) {
+  let res;
+  try { res = await fetch(url, options); }
+  catch { throw new Error('Could not reach the server.'); }
+  const body = await res.json().catch(() => null);
+  if (!res.ok || body === null) {
+    const d = body && body.detail;
+    throw Object.assign(new Error(typeof d === 'string' ? d : 'Request failed (' + res.status + ').'), { status: res.status });
+  }
+  return body;
+}
+
+function fail(message) {
+  $('error').textContent = message || '';
+  $('error').hidden = !message;
+}
+
+const texts = {};
+
+function render(report, adText) {
+  const box = $('report');
+  box.textContent = '';
+  const missing = report.missing || [];
+  box.append(
+    h('h2', {}, 'Offer precheck: ' + (missing.length ? missing.length + (missing.length === 1 ? ' term' : ' terms') + ' to add or clarify' : 'no missing terms found')),
+    h('p', {}, 'Market: ' + (report.market === 'IN' ? 'India' : report.market === 'US' ? 'United States' : report.market) + '. Run on ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '. Not legal advice.'),
+    adText ? h('section', {}, h('h3', {}, 'Copy checked'), h('blockquote', {}, adText)) : null,
+    h('section', {}, missing.map(m => h('div', { class: 'term' },
+      h('h3', {}, m.label || m.term, h('span', { class: 'status-tag' }, m.status)),
+      m.effect && m.effect.text ? h('p', {}, h('strong', {}, 'Why it matters: '), m.effect.text) : null,
+      m.suggested_wording ? [h('p', {}, h('strong', {}, 'Suggested wording (fill the blanks with your real terms):')), h('blockquote', {}, m.suggested_wording)] : null))),
+    (report.references || []).length ? h('section', {}, h('h3', {}, 'References'), report.references.map(r => h('div', {},
+      h('p', {}, /^https?:\/\//i.test(r.url || '') ? h('a', { href: r.url, rel: 'noopener noreferrer' }, r.title) : h('strong', {}, r.title),
+        [r.scope, r.paragraph && 'Paragraph ' + r.paragraph].filter(Boolean).map(x => ' · ' + x)),
+      r.quote ? h('blockquote', {}, r.quote) : null))) : null,
+    h('p', { class: 'disclaimer' }, report.disclaimer || 'Not legal advice.'),
+    h('button', { type: 'button', onclick: () => window.print() }, 'Print or save as PDF'));
+  box.hidden = false;
+  box.focus();
+}
+
+$('pre-sample').addEventListener('change', async e => {
+  const id = e.target.value;
+  if (!id) return;
+  try {
+    if (!(id in texts)) texts[id] = (await api('/api/samples/' + encodeURIComponent(id))).ad_text || '';
+    $('pre-text').value = texts[id];
+    fail('');
+  } catch (err) { fail(err.message); }
+});
+
+$('pre-text').addEventListener('input', () => { $('pre-sample').value = ''; });
+
+$('pre-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const id = $('pre-sample').value;
+  const text = $('pre-text').value.trim();
+  if (!id && !text) { fail('Paste your offer copy or pick a sample.'); $('pre-text').focus(); return; }
+  fail('');
+  $('report').hidden = true;
+  $('status').textContent = 'Checking…';
+  const button = e.target.querySelector('button');
+  button.disabled = true;
+  try {
+    const report = await api('/api/precheck', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(id ? { sample_id: id } : { text }),
+    });
+    $('status').textContent = 'Report ready.';
+    render(report, text);
+  } catch (err) {
+    $('status').textContent = '';
+    fail(err.status === 503 ? 'Checking your own copy needs a model key on the server (' + err.message + '). Samples work without one.' : err.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+api('/api/samples').then(list => {
+  for (const s of list) $('pre-sample').append(h('option', { value: s.id }, s.title));
+}).catch(err => fail('Could not load samples: ' + err.message));

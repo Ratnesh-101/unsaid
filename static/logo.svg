@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="Unsaid">
+  <rect x="2" y="2" width="44" height="44" fill="#fffdf7" stroke="#17150f" stroke-width="3"/>
+  <path d="M9 13h30M9 21h9" stroke="#17150f" stroke-width="3.5" fill="none"/>
+  <rect x="21.5" y="17.5" width="17.5" height="8" fill="#ffe45c" stroke="#17150f" stroke-width="1.6" stroke-dasharray="3 2"/>
+  <path d="M9 30h17" stroke="#17150f" stroke-width="3.5" fill="none"/>
+  <path d="M35 29v12M29.8 32l10.4 6M40.2 32l-10.4 6" stroke="#a8231b" stroke-width="3" fill="none"/>
+</svg>

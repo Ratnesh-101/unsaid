@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unsaid precheck: what your offer copy leaves out</title>
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="precheck">
+<a class="skip" href="#main">Skip to the precheck</a>
+<header class="top">
+  <a class="brand" href="/"><img src="/static/logo.svg" alt="" width="36" height="36"><span>Unsaid<sup>*</sup></span></a>
+  <nav aria-label="Pages"><a href="/">Check an offer as a buyer</a></nav>
+</header>
+<main id="main" class="narrow">
+  <h1>Proofread your offer for <span class="gap">blanks</span>.</h1>
+  <p class="lede">Paste the copy, get a printable list of the cost terms it leaves out. Not legal advice.</p>
+  <form id="pre-form">
+    <label for="pre-sample">Start from a sample</label>
+    <select id="pre-sample"><option value="">My own copy (below)</option></select>
+    <label for="pre-text">Offer copy</label>
+    <textarea id="pre-text" rows="7"></textarea>
+    <button type="submit" class="primary">Run the precheck</button>
+  </form>
+  <p id="error" class="error" role="alert" hidden></p>
+  <p id="status" role="status"></p>
+  <article id="report" class="report" tabindex="-1" hidden></article>
+</main>
+<footer>
+  <p>Not legal advice. A precheck cannot say whether an ad complies with any law. Ask a qualified adviser.</p>
+</footer>
+<script src="/static/precheck.js" defer></script>
+</body>
+</html>
