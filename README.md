@@ -41,7 +41,7 @@ macOS / Linux:
 python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt && .venv/bin/python -m uvicorn app.main:app
 ```
 
-Then open <http://127.0.0.1:8000>. The Windows line was tested on a copy of the project on Windows 11 with Python 3.13. The macOS / Linux line has not been tested.
+Then open <http://127.0.0.1:8000>. The Windows line was tested on a copy of the project on Windows 11 with Python 3.13. GitHub Actions installs the requirements and runs the tests and the offline benchmark on Linux, macOS and Windows (browser tests skipped there). The macOS / Linux run line itself, which starts the server, has not been tried.
 
 Tests (`327 passed`):
 
