@@ -4,6 +4,14 @@ Unsaid reads a "0%" or "no-cost EMI" offer, shows which cost terms the ad leaves
 
 This is education, not financial or legal advice.
 
+## Screenshots
+
+All offers shown are fictional.
+
+| The offer and its blanks | The answer and the next question | Pasted text read by the model |
+|---|---|---|
+| <img src="docs/screenshots/1-offer.png" width="240" alt="A fictional sofa ad with a confirm button"> | <img src="docs/screenshots/2-result.png" width="240" alt="Can't tell yet, with cost bars and one question"> | <img src="docs/screenshots/3-pasted-text-read.png" width="240" alt="Terms read from pasted text, for the user to confirm"> |
+
 ## Problem
 
 An offer can say "0%" or "no-cost" and still leave out terms that decide what it costs: a processing fee, the bank's interest rate behind the EMI, a discount given up, or interest charged back to the purchase date. A missing term is not a zero. Unsaid keeps it blank, shows the range of outcomes under stated assumptions, and lets you narrow it.
@@ -35,7 +43,7 @@ python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt && 
 
 Then open <http://127.0.0.1:8000>. The Windows line was tested on a copy of the project on Windows 11 with Python 3.13. The macOS / Linux line has not been tested.
 
-Tests (`268 passed`):
+Tests (`272 passed`):
 
 ```powershell
 .venv\Scripts\python -m pytest -q
@@ -152,6 +160,8 @@ interest_m = B_m * r
 B_(m+1)    = B_m - (E - interest_m)
 O_m        = E + 0.18 * interest_m             (+ 1.18 * F in month 1)
 ```
+
+The cash discount is a separate gap: money taken off only if you pay in full today. It does not change the amount lent or the instalment; it is compared against the plan's present value. A discount you get either way should be left out of it (or entered as 0).
 
 ### US (deferred or waived interest)
 

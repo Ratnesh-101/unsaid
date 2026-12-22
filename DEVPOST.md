@@ -19,7 +19,7 @@
 - **Scenario grid.** `app/scenarios.py` enumerates evenly spaced values for each unknown term, using the ranges in `data/assumptions.v1.json`, and weights every combination equally. The output is labelled as weighting, not probability.
 - **Validation.** Model output is checked against a schema, snippets must appear in the pasted text, out-of-range values are dropped, and a discount at or above the price is marked ambiguous.
 - **Web layer.** FastAPI in `app/main.py`, with plain HTML, CSS, JavaScript and inline SVG in `static/`. No frontend framework and no database.
-- **Tests.** pytest suites in `tests/` cover the engine, scenarios, extraction, API and benchmark code. Test result: `268 passed` (from `python -m pytest -q`).
+- **Tests.** pytest suites in `tests/` cover the engine, scenarios, extraction, API and benchmark code. Test result: `272 passed` (from `python -m pytest -q`).
 - **Benchmark harness.** `bench/` compares the extractor, a regex parser and simple baselines on a synthetic set, and saves direct model replies under `bench/saved/direct`.
 
 ## Challenges
@@ -78,9 +78,21 @@ Python 3.13, FastAPI, plain HTML, CSS and JavaScript, inline SVG, pytest, and a 
 
 ## Venture case: pre-publish check
 
+**What the check returns** for the fictional India sample ("No-cost EMI for 6 months", ₹60,000). This is real output of the code on an invented ad, not evidence about real offers.
+
+| Missing term | Possible effect (assumed ranges) | Wording to complete |
+|---|---|---|
+| Processing or plan fee | ₹0 to ₹2,360 with GST | Processing fee: ₹____ plus GST ₹____. |
+| Lender's annual interest rate | ₹301 to ₹746 with GST | The lender charges interest at ____% a year; total interest ₹____ plus GST ₹____. |
+| Discount given up by taking the plan | ₹0 to ₹6,000 | Price if paid in full today: ₹____. Price on EMI: ₹____. |
+
+The rule citations are for India only; US offers get none.
+
+- **Who would pay (a hypothesis, untested).** A compliance or product lead at a checkout or pay-later provider who has to approve offer copy. It would be refuted if such people already catch these omissions in review, or will not paste drafts into an outside tool.
+
 - **Problem this addresses.** Offer copy that omits cost terms can be published without anyone checking what the omitted terms could cost. The pre-publish check is aimed at the people who write that copy.
 - **What exists today.** The `/precheck` page and `/api/precheck` endpoint, which list unstated terms, give assumed cost ranges, suggest wording, and cite RBI paragraphs for Indian offers.
-- **Who would pay.** Not measured. There are no customers, pilots or interviews.
+- **Evidence of demand.** Not measured. There are no customers, pilots or interviews.
 - **Market size.** Not measured. No market figures have been researched.
 - **Evidence the check catches real omissions.** Not measured. It has not been tested on real offer copy.
 - **Main risks.** Several assumed ranges rest on one lender or are only partly sourced. The RBI rules apply only to some lenders and products, and whether they apply is for qualified counsel to decide. A business may dislike being told its copy is incomplete.

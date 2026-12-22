@@ -156,3 +156,21 @@ def test_us_deferred_material_shortfall_still_incurs_back_interest():
 def test_us_deferred_exact_payoff_produces_no_note():
     result = engine.us_deferred(1200, 12, 0.2999, 100)
     assert result["note"] is None
+
+
+@pytest.mark.parametrize("price,months,rate", [(60000, 6, 0.16), (1000, 1, 0.25), (150000, 24, 0.0975)])
+def test_schedule_matches_closed_forms(price, months, rate):
+    r, emi = rate / 12, price / months
+    lent = emi * sum(1 / (1 + r) ** t for t in range(1, months + 1))
+    s = engine.india_schedule(price, months, 0, rate)
+    assert s["opening_balance"] == pytest.approx(lent, rel=1e-12)
+    assert s["charges"] == pytest.approx(0.18 * (emi * months - lent), rel=1e-9)
+    assert s["rows"][-1]["balance_start"] - s["rows"][-1]["principal"] == pytest.approx(0, abs=1e-6)
+
+
+def test_break_even_and_apr_identities():
+    outflows = engine.india_schedule(60000, 6, 199, 0.16)["outflows"]
+    discount = engine.break_even_discount(60000, outflows, 0.15)
+    assert 60000 - discount == pytest.approx(engine.present_value(outflows, 0.15))
+    monthly = engine.nominal_apr(60000, outflows, 3000) / 12
+    assert sum(o / (1 + monthly) ** t for t, o in enumerate(outflows, 1)) == pytest.approx(57000)

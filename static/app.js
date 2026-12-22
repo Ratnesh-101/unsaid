@@ -393,6 +393,7 @@ function renderBreakEven(r) {
     '. Below that, it depends on what is still open.'];
   else text = ['Paying now costs less in every combination if the discount for paying now is more than ', b(hi, 'highest break-even discount', 'high'),
     '. Under ', b(lo, 'lowest break-even discount', 'low'), ' it does not. In between, it depends on what is still open.'];
+  if (hi >= 0 && hi > r.discount_max + 0.005) text.push(' That is above the largest discount assumed here (' + money(r.discount_max) + '), so no combination tested reaches it.');
   box.append(h('div', { class: 'breakeven' }, h('h3', {}, 'The discount that would settle it'), h('p', {}, text)));
 }
 
@@ -486,7 +487,7 @@ function renderQuestion(r) {
   const open = (r.unknowns || []).length;
   box.append(h('h3', { id: 'q-title', tabindex: '-1' }, QUESTIONS[term] || LABELS[term] || term),
     h('p', { class: 'why' }, why(q.best ? r.question : {}, Object.keys(state.answers).length || state.skipped.size ? 'Asked next' : 'Asked first'),
-      ' ' + open + (open === 1 ? ' blank' : ' blanks') + ' still open, this one included.'));
+      ' ' + open + (open === 1 ? ' question' : ' questions') + ' still open, this one included.'));
   const idk = h('button', {
     type: 'button', class: 'idk',
     onclick: () => { state.skipped.add(term); renderQuestion(r); $('q-title').focus(); announce('Skipped. ' + $('q-title').textContent); },
