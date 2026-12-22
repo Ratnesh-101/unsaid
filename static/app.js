@@ -270,13 +270,17 @@ function readOffer() {
     const control = $('f-' + name);
     let v = name in state.answers ? null : fromInput(name, control.value);
     let invalid = Number.isNaN(v);
-    if (name === 'price') { price = v; invalid = !(v > 0); }
-    else if (name === 'months') { months = v; invalid = !(Number.isInteger(v) && v > 0); }
-    else terms[name] = v;
+    if (name === 'price') {
+      price = v;
+      invalid = !(v > 0) || v > 1e12;
+    } else if (name === 'months') {
+      months = v;
+      invalid = !(Number.isInteger(v) && v > 0) || v > 120;
+    } else terms[name] = v;
     clearFieldError(control);
     if (invalid) {
-      fieldError(control, name === 'price' ? 'Enter a price above zero.'
-        : name === 'months' ? 'Enter the number of months, a whole number of 1 or more.'
+      fieldError(control, name === 'price' ? 'Enter a price above zero, up to 1,000,000,000,000.'
+        : name === 'months' ? 'Enter the number of months, a whole number from 1 to 120.'
           : 'Enter a number of zero or more' + (RATES.includes(name) ? '' : ', without %') + ', or leave it empty.', $('f-' + name + '-slot'));
       bad.push(control);
     }
@@ -822,6 +826,16 @@ $('own-form').addEventListener('submit', async e => {
   const text = $('own-text').value.trim();
   const status = $('own-status');
   if (!file && !text) { status.textContent = 'Paste some text or choose a screenshot first.'; return; }
+  if (file) {
+    if (file.type && !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      status.textContent = 'only PNG, JPEG or WebP images are accepted';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      status.textContent = 'file is larger than 5 MB';
+      return;
+    }
+  }
   const form = new FormData();
   if (file) form.append('file', file); else form.append('text', text);
   const button = e.target.querySelector('button');

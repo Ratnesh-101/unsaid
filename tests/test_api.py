@@ -93,10 +93,24 @@ def test_exact_text_limit_is_accepted(model):
 
 
 def test_no_key_is_503(no_key):
-    for response in (client.post("/api/extract", files={"text": (None, AD)}),
-                     client.post("/api/precheck", json={"text": AD})):
-        assert response.status_code == 503
-        assert "GEMINI_API_KEY" in response.json()["detail"]
+    # Keyless regex reader: pasted text extracts fine without an API key
+    r = client.post("/api/extract", files={"text": (None, AD)})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["notice"] == main.KEYLESS_NOTICE
+    assert body["fields"]["price"]["value"] == 1200
+    assert body["fields"]["months"]["value"] == 12
+
+    r = client.post("/api/precheck", json={"text": AD})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["notice"] == main.KEYLESS_NOTICE
+    assert body["market"] == "US"
+
+    # Image extraction still requires the API key
+    r = client.post("/api/extract", files={"file": ("a.png", PNG, "image/png")})
+    assert r.status_code == 503
+    assert "GEMINI_API_KEY" in r.json()["detail"]
 
 
 def _post_raw(path, content):

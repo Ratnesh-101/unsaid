@@ -169,7 +169,7 @@ $('pre-form').addEventListener('submit', async e => {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(id ? { sample_id: id } : { text }),
     });
-    $('status').textContent = 'Report ready.';
+    $('status').textContent = report.notice || 'Report ready.';
     render(report, text);
   } catch (err) {
     $('status').textContent = '';

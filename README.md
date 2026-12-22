@@ -43,7 +43,7 @@ python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt && 
 
 Then open <http://127.0.0.1:8000>. The Windows line was tested on a copy of the project on Windows 11 with Python 3.13. The macOS / Linux line has not been tested.
 
-Tests (`272 passed`):
+Tests (`327 passed`):
 
 ```powershell
 .venv\Scripts\python -m pytest -q
@@ -55,9 +55,14 @@ On macOS / Linux use `.venv/bin/python -m pytest -q`.
 
 | Works without a key | Needs `GEMINI_API_KEY` |
 |---|---|
-| The three sample offers (fictional ads with saved terms) | Reading your own pasted offer text |
+| The three sample offers (fictional ads with saved terms) | Reading pasted text with the model |
 | Correcting terms, answering questions, editing assumptions | Reading your own screenshot (PNG, JPEG or WebP, up to 5 MB) |
-| Precheck on a sample offer | Precheck on your own copy |
+| Precheck on a sample offer | Precheck on your own copy with the model |
+| Pasted text and precheck, read by a simple pattern reader that marks anything unsure as ambiguous | |
+
+Without a key the pattern reader (`app/regex_reader.py`) reads only plain wording. Check every value it fills in.
+
+A [recorded walkthrough](docs/demo.webm) of the sample flow can be remade with `python docs/make_demo.py`. Browser tests are in `tests/e2e`; install `requirements-dev.txt` to run them (they are skipped if Playwright or the Edge browser is missing).
 
 ### Environment variables
 
@@ -198,10 +203,10 @@ The benchmark is in `bench/`. It compares our method with simple baselines (a re
 
 ```powershell
 .venv\Scripts\python -m bench.run
-.venv\Scripts\python -m bench.run --model --n 48
+.venv\Scripts\python -m bench.run --model --n 72
 ```
 
-On macOS / Linux use `.venv/bin/python -m bench.run` and `.venv/bin/python -m bench.run --model --n 48`. The first writes `bench/results/results.md`, replacing the existing file; the `--model` run writes `bench/results/results_model.md`. A repeat with a different seed can be kept in its own folder with `--out` (the seed-20261301 run below lives in `bench/results/seed_20261301/`). Options:
+On macOS / Linux use `.venv/bin/python -m bench.run` and `.venv/bin/python -m bench.run --model --n 72`. The first writes `bench/results/results.md`, replacing the existing file; the `--model` run writes `bench/results/results_model.md`. A repeat with a different seed can be kept in its own folder with `--out` (the seed-20261301 run below lives in `bench/results/seed_20261301/`). Options:
 
 | Option | Effect |
 |---|---|
@@ -212,13 +217,13 @@ On macOS / Linux use `.venv/bin/python -m bench.run` and `.venv/bin/python -m be
 
 ### Results
 
-Copied from [`bench/results/results.md`](bench/results/results.md) (200 synthetic cases, seed 20261222, regex extraction), [`bench/results/results_model.md`](bench/results/results_model.md) (48 synthetic cases, seed 20261222, model extraction, written by the `--model --n 48` run) and [`bench/results/seed_20261301/results.md`](bench/results/seed_20261301/results.md) (200 synthetic cases, seed 20261301, regex extraction, a fresh-seed repeat).
+Copied from [`bench/results/results.md`](bench/results/results.md) (200 synthetic cases, seed 20261222, regex extraction), [`bench/results/results_model.md`](bench/results/results_model.md) (72 synthetic cases, seed 20261222, model extraction, written by the `--model --n 72` run) and [`bench/results/seed_20261301/results.md`](bench/results/seed_20261301/results.md) (200 synthetic cases, seed 20261301, regex extraction, a fresh-seed repeat).
 
 **These are synthetic cases only, not real-world accuracy.** Ground truth is our own engine applied to hidden true values, so the engine scores itself. The ad text is rendered from a few templates, which flatters parsers — the regex parser and the templates were written together. In-range synthetic draws copy the assumption bounds in [`data/assumptions.v1.json`](data/assumptions.v1.json), so the 100.0% coverage on the "all values in range" subset is by construction, not evidence.
 
 #### 200 synthetic cases (regex extraction, seed 20261222)
 
-200 cases, seed 20261222; 60 have at least one true value outside the generator's in-range bounds. In this run our model extractor and "model asked directly" were not run (they are run in the 48-case run below), so the rows below use the regex parser's extraction (field F1 0.941, missing-term recall 100.0%) and compare only missing-term handling and question choice.
+200 cases, seed 20261222; 60 have at least one true value outside the generator's in-range bounds. In this run our model extractor and "model asked directly" were not run (they are run in the 72-case run below), so the rows below use the regex parser's extraction (field F1 0.941, missing-term recall 100.0%) and compare only missing-term handling and question choice.
 
 Estimates and decisions (extraction: regex parser):
 
@@ -249,48 +254,48 @@ Our ranges by whether the case has an out-of-range true value:
 | all values in range | 140 | 100.0% | 0.2778 |
 | some value outside | 60 | 83.3% | 0.2397 |
 
-#### 48 synthetic cases (model extraction, seed 20261222)
+#### 72 synthetic cases (model extraction, seed 20261222)
 
-48 cases, seed 20261222; 15 have at least one true value outside the generator's in-range bounds. Extraction uses the Gemini API model `gemini-3.5-flash-lite`; 0 of 48 calls failed, and failures count as nothing extracted. "Model asked directly" answered 48 of 48; unanswered count as not correct. `bench/saved/direct` holds 152 saved replies, but only 48 cases are reported in [`bench/results/results_model.md`](bench/results/results_model.md).
+72 cases, seed 20261222; 22 have at least one true value outside the generator's in-range bounds. Extraction uses the Gemini API model `gemini-3.5-flash-lite`; 0 of 72 calls failed, and failures count as nothing extracted. "Model asked directly" answered 48 of 48; unanswered count as not correct. `bench/saved/direct` holds 168 saved replies, but 72 cases are reported in [`bench/results/results_model.md`](bench/results/results_model.md).
 
 Extraction:
 
-The extraction rules were adjusted after looking at errors on synthetic cases, including some of these 48, so this score is not an independent test.
+The extraction rules were adjusted after looking at errors on synthetic cases, including some of these 72, so this score is not an independent test.
 
 | extractor | field F1 | missing-term recall |
 |---|---|---|
-| ours (model) | 0.968 | 98.2% |
-| regex parser | 0.940 | 100.0% |
-| model asked directly | 0.951 | 87.4% |
+| ours (model) | 0.970 | 98.3% |
+| regex parser | 0.943 | 100.0% |
+| model asked directly | 0.941 | 85.6% |
 
 Estimates and decisions (extraction: model):
 
 | method | questions | cost error | decision accuracy | forced-choice accuracy | wrong | range coverage | range width |
 |---|---|---|---|---|---|---|---|
-| ours | 0 | 0.0621 | 4.2% | 72.9% | 0.0% | 91.7% | 0.2336 |
-| ours | 1 | 0.0450 | 18.8% | 93.8% | 0.0% | 93.8% | 0.1499 |
-| missing=0 | 0 | 0.1210 | 29.2% | - | 56.2% | - | - |
-| midpoint fill | 0 | 0.0671 | 72.9% | - | 18.8% | - | - |
-| always ask cash price | 0 | 0.0621 | 4.2% | 72.9% | 0.0% | 91.7% | 0.2336 |
-| always ask cash price | 1 | 0.0472 | 16.7% | 70.8% | 0.0% | 100.0% | 0.1700 |
-| random question order | 0 | 0.0621 | 4.2% | 72.9% | 0.0% | 91.7% | 0.2336 |
-| random question order | 1 | 0.0540 | 10.4% | 70.8% | 0.0% | 91.7% | 0.1763 |
-| model asked directly | 0 | 0.1604 | 37.5% | - | 58.3% | - | - |
+| ours | 0 | 0.0614 | 2.8% | 65.3% | 0.0% | 90.3% | 0.2424 |
+| ours | 1 | 0.0484 | 18.1% | 87.5% | 0.0% | 94.4% | 0.1711 |
+| missing=0 | 0 | 0.1271 | 36.1% | - | 52.8% | - | - |
+| midpoint fill | 0 | 0.0670 | 66.7% | - | 23.6% | - | - |
+| always ask cash price | 0 | 0.0614 | 2.8% | 65.3% | 0.0% | 90.3% | 0.2424 |
+| always ask cash price | 1 | 0.0482 | 13.9% | 68.1% | 0.0% | 98.6% | 0.1792 |
+| random question order | 0 | 0.0614 | 2.8% | 65.3% | 0.0% | 90.3% | 0.2424 |
+| random question order | 1 | 0.0591 | 6.9% | 66.7% | 0.0% | 90.3% | 0.1892 |
+| model asked directly | 0 | 0.1530 | 31.9% | - | 65.3% | - | - |
 
 Questions needed for a definite verdict:
 
 | method | decided | mean questions when decided | accuracy (all) | accuracy when decided |
 |---|---|---|---|---|
-| ours | 64.6% | 2.13 | 64.6% | 100.0% |
-| always ask cash price | 16.7% | 0.75 | 16.7% | 100.0% |
-| random question order | 64.6% | 2.58 | 64.6% | 100.0% |
+| ours | 59.7% | 2.16 | 59.7% | 100.0% |
+| always ask cash price | 13.9% | 0.80 | 13.9% | 100.0% |
+| random question order | 56.9% | 2.66 | 56.9% | 100.0% |
 
 Our ranges by whether the case has an out-of-range true value:
 
 | subset | n | range coverage | range width |
 |---|---|---|---|
-| all values in range | 33 | 100.0% | 0.2367 |
-| some value outside | 15 | 73.3% | 0.2267 |
+| all values in range | 50 | 98.0% | 0.2485 |
+| some value outside | 22 | 72.7% | 0.2286 |
 
 #### 200 synthetic cases (regex extraction, fresh seed 20261301)
 
@@ -327,20 +332,21 @@ Our ranges by whether the case has an out-of-range true value:
 
 #### Notes on the columns
 
-Cost error and range width are fractions of the price. Decision accuracy counts "can't tell" as not correct; "wrong" is a definite verdict that is false. Forced-choice accuracy is the grid majority: when the engine says "can't tell", it forces a decision from the simulated buyers' pay-now share. Only methods that run the grid have a forced-choice figure and a range (`ours`, `always ask cash price`, `random question order`); `missing=0`, `midpoint fill` and `model asked directly` answer from a point estimate, so their cells are "-". Our 0-question decision accuracy is low because with no questions we answer "can't tell" rather than guess; `missing=0` and `midpoint fill` usually give a definite verdict, so they are correct more often but also wrong far more often (43.0% and 31.5% wrong in the seed-20261222 200-case run, 56.2% and 18.8% in the 48-case run, 46.5% and 35.0% in the seed-20261301 run). When a decision must be made, compare the forced-choice column instead.
+Cost error and range width are fractions of the price. Decision accuracy counts "can't tell" as not correct; "wrong" is a definite verdict that is false. Forced-choice accuracy is the grid majority: when the engine says "can't tell", it forces a decision from the simulated buyers' pay-now share. Only methods that run the grid have a forced-choice figure and a range (`ours`, `always ask cash price`, `random question order`); `missing=0`, `midpoint fill` and `model asked directly` answer from a point estimate, so their cells are "-". Our 0-question decision accuracy is low because with no questions we answer "can't tell" rather than guess; `missing=0` and `midpoint fill` usually give a definite verdict, so they are correct more often but also wrong far more often (43.0% and 31.5% wrong in the seed-20261222 200-case run, 56.2% and 18.8% in the 72-case run, 46.5% and 35.0% in the seed-20261301 run). When a decision must be made, compare the forced-choice column instead.
 
 Where a baseline beats us (averages), seed-20261222 200-case run:
 
 - `missing=0` beats us on decision accuracy, 0 questions: 0.4300 vs 0.0100
 - `midpoint fill` beats us on decision accuracy, 0 questions: 0.6300 vs 0.0100
 
-Where a baseline beats us (averages), 48-case model run:
+Where a baseline beats us (averages), 72-case model run:
 
-- `regex parser` beats us on missing-term recall: 1.0000 vs 0.9820
-- `missing=0` beats us on decision accuracy, 0 questions: 0.2917 vs 0.0417
-- `midpoint fill` beats us on decision accuracy, 0 questions: 0.7292 vs 0.0417
-- `always ask cash price` beats us on range coverage, 1 question: 1.0000 vs 0.9375
-- `model asked directly` beats us on decision accuracy: 0.3750 vs 0.0417
+- `regex parser` beats us on missing-term recall: 1.0000 vs 0.9834
+- `missing=0` beats us on decision accuracy, 0 questions: 0.3611 vs 0.0278
+- `midpoint fill` beats us on decision accuracy, 0 questions: 0.6667 vs 0.0278
+- `always ask cash price` beats us on cost error / price, 1 question: 0.0482 vs 0.0484
+- `always ask cash price` beats us on range coverage, 1 question: 0.9861 vs 0.9444
+- `model asked directly` beats us on decision accuracy: 0.3194 vs 0.0278
 
 Where a baseline beats us (averages), seed-20261301 200-case run:
 

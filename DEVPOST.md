@@ -19,7 +19,7 @@
 - **Scenario grid.** `app/scenarios.py` enumerates evenly spaced values for each unknown term, using the ranges in `data/assumptions.v1.json`, and weights every combination equally. The output is labelled as weighting, not probability.
 - **Validation.** Model output is checked against a schema, snippets must appear in the pasted text, out-of-range values are dropped, and a discount at or above the price is marked ambiguous.
 - **Web layer.** FastAPI in `app/main.py`, with plain HTML, CSS, JavaScript and inline SVG in `static/`. No frontend framework and no database.
-- **Tests.** pytest suites in `tests/` cover the engine, scenarios, extraction, API and benchmark code. Test result: `272 passed` (from `python -m pytest -q`).
+- **Tests.** pytest suites in `tests/` cover the engine, scenarios, extraction, API and benchmark code. Test result: `327 passed` (from `python -m pytest -q`).
 - **Benchmark harness.** `bench/` compares the extractor, a regex parser and simple baselines on a synthetic set, and saves direct model replies under `bench/saved/direct`.
 
 ## Challenges
@@ -44,23 +44,23 @@
 
 ## Benchmark results (synthetic only)
 
-48 synthetic cases, model extraction, seed 20261222 (`bench/results/results_model.md`). These are not real-world accuracy. The scoring is circular: ground truth is our own engine applied to hidden values, and the ad text comes from a few templates, which flatters parsers. Cost error and range width are fractions of the price. "Can't tell" counts as not correct; "wrong" is a definite verdict that is false.
+72 synthetic cases, model extraction, seed 20261222 (`bench/results/results_model.md`). These are not real-world accuracy. The scoring is circular: ground truth is our own engine applied to hidden values, and the ad text comes from a few templates, which flatters parsers. Cost error and range width are fractions of the price. "Can't tell" counts as not correct; "wrong" is a definite verdict that is false.
 
 | method | questions | cost error | decision accuracy | forced-choice accuracy | wrong | range coverage | range width |
 |---|---|---|---|---|---|---|---|
-| ours | 0 | 0.0621 | 4.2% | 72.9% | 0.0% | 91.7% | 0.2336 |
-| ours | 1 | 0.0450 | 18.8% | 93.8% | 0.0% | 93.8% | 0.1499 |
-| missing=0 | 0 | 0.1210 | 29.2% | - | 56.2% | - | - |
-| midpoint fill | 0 | 0.0671 | 72.9% | - | 18.8% | - | - |
-| always ask cash price | 1 | 0.0472 | 16.7% | 70.8% | 0.0% | 100.0% | 0.1700 |
-| model asked directly | 0 | 0.1604 | 37.5% | - | 58.3% | - | - |
+| ours | 0 | 0.0614 | 2.8% | 65.3% | 0.0% | 90.3% | 0.2424 |
+| ours | 1 | 0.0484 | 18.1% | 87.5% | 0.0% | 94.4% | 0.1711 |
+| missing=0 | 0 | 0.1271 | 36.1% | - | 52.8% | - | - |
+| midpoint fill | 0 | 0.0670 | 66.7% | - | 23.6% | - | - |
+| always ask cash price | 1 | 0.0482 | 13.9% | 68.1% | 0.0% | 98.6% | 0.1792 |
+| model asked directly | 0 | 0.1530 | 31.9% | - | 65.3% | - | - |
 
 **The trade-off.** With no answers the app usually says "can't tell", so it is rarely correct by this count, but in this run it gave no wrong verdict. Guessing the missing values decides far more often and is also wrong more often.
 
 **Where baselines beat us.**
 - Midpoint fill, `missing=0` and the model asked directly have higher decision accuracy than we do with 0 questions, because they usually give a definite answer.
-- After one question, asking only the cash price gives higher range coverage than our first question (100.0% vs 93.8%).
-- The regex parser has higher missing-term recall than our model extractor (100.0% vs 98.2%).
+- After one question, asking only the cash price gives higher range coverage (98.6% vs 94.4%) and very slightly lower cost error (0.0482 vs 0.0484) than our first question.
+- The regex parser has higher missing-term recall than our model extractor (100.0% vs 98.3%).
 
 The 200-case runs with regex extraction are in `bench/results/results.md` and `bench/results/seed_20261301/results.md`. On the first of these, our accuracy when decided was 96.3%, so a definite verdict can be wrong when a true value lies outside the assumed range.
 

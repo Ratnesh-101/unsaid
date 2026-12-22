@@ -1,0 +1,144 @@
+"""Tests for ``app.regex_reader.extract``.
+
+Golden-sample acceptance policy: for every field in a sample's truth, the
+extracted field must either match the truth exactly (same ``status`` and,
+when stated, the same ``value``) or be *less certain* than the truth
+(truth ``stated`` but extraction ``missing``/``ambiguous``, or truth
+``missing`` with extraction ``missing``/``ambiguous``).  Reporting a
+different stated value -- or stating a field the truth does not state --
+is always a failure.
+"""
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from app.regex_reader import extract  # noqa: E402
+
+SAMPLES_DIR = ROOT / "data" / "samples"
+SAMPLE_FILES = ("us-deferred.json", "in-nocost.json", "disclosed-cheap.json")
+UNCERTAIN = ("missing", "ambiguous")
+
+
+def _load_sample(fname):
+    path = SAMPLES_DIR / fname
+    assert path.is_file(), f"missing sample file: {path}"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _assert_field_accepted(where, truth, got):
+    """``got`` must equal ``truth`` (status and value) or be less certain."""
+    gstatus = got.get("status")
+    if gstatus == "stated":
+        tstatus = truth.get("status")
+        assert tstatus == "stated", (
+            f"{where}: stated a value but truth status is {tstatus!r} "
+            f"(false positive): got={got!r}, truth={truth!r}"
+        )
+        assert got.get("value") == truth.get("value"), (
+            f"{where}: stated {got.get('value')!r} but truth value is "
+            f"{truth.get('value')!r} (different stated value)"
+        )
+    else:
+        assert gstatus in UNCERTAIN, (
+            f"{where}: unexpected status {gstatus!r} in {got!r}"
+        )
+
+
+# ---------------------------------------------------------------------------
+# 1. Golden samples in data/samples/
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("fname", SAMPLE_FILES)
+def test_golden_samples_match_truth_or_understate(fname):
+    sample = _load_sample(fname)
+    got = extract(sample["ad_text"])
+    assert isinstance(got, dict), f"{fname}: extract() returned {got!r}"
+    fields = got.get("fields")
+    assert isinstance(fields, dict), f"{fname}: no 'fields' dict in {got!r}"
+
+    for key, truth in sample["fields"].items():
+        extracted = fields.get(key, {"status": "missing"})
+        _assert_field_accepted(f"{fname} field {key!r}", truth, extracted)
+
+
+# ---------------------------------------------------------------------------
+# 2. Market detection
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "expected_market"),
+    [
+        pytest.param("₹12,000 laptop, pay over 6 months.", "IN", id="rupee-symbol"),
+        pytest.param("Rs. 12,000 laptop, pay over 6 months.", "IN", id="rs-dot"),
+        pytest.param("INR 12,000 laptop, pay over 6 months.", "IN", id="inr"),
+        pytest.param("$1,200 laptop, pay over 6 months.", "US", id="dollar"),
+        pytest.param("1,200 laptop, pay over 6 months.", "US", id="no-currency"),
+        pytest.param("0% APR for 3 Years.", "US", id="years-dot-must-not-trigger-in"),
+    ],
+)
+def test_market_detection(text, expected_market):
+    got = extract(text)
+    market = got.get("market")
+    assert market == expected_market, (
+        f"text {text!r}: expected market {expected_market!r}, got {market!r}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# 3. Ranges and bounds are never stated
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param("up to 24% APR", id="upper-bound-apr"),
+        pytest.param("6-12 months", id="tenure-range"),
+        pytest.param("from $50", id="lower-bound-amount"),
+    ],
+)
+def test_ranges_and_bounds_never_stated(text):
+    got = extract(text)
+    fields = got.get("fields") or {}
+    assert fields, f"extract() returned no fields for {text!r}"
+    for key, field in fields.items():
+        assert field.get("status") in UNCERTAIN, (
+            f"{text!r}: field {key!r} must not be stated, got {field!r}"
+        )
+
+
+# ---------------------------------------------------------------------------
+# 4. 0% promo without waived-interest wording is not a stated APR
+# ---------------------------------------------------------------------------
+
+
+def test_zero_percent_promo_without_waiver_not_stated():
+    got = extract("$1,000. 0% APR for 12 months.")
+    apr = got.get("fields", {}).get("apr", {"status": "missing"})
+    assert apr.get("status") in UNCERTAIN, (
+        f"0% promo APR must be ambiguous/missing without waived wording, got {apr!r}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# 5. Empty / non-offer text yields all-missing fields
+# ---------------------------------------------------------------------------
+
+
+def test_non_offer_text_all_fields_missing():
+    got = extract("Lovely weather today.")
+    fields = got.get("fields") or {}
+    assert fields, "extract() returned no fields for non-offer text"
+    for key, field in fields.items():
+        assert field.get("status") == "missing", (
+            f"non-offer text: field {key!r} must be missing, got {field!r}"
+        )

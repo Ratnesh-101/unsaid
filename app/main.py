@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -10,7 +11,7 @@ from pydantic import BaseModel
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartParser
 
-from app import assumptions, vision
+from app import assumptions, regex_reader, vision
 from app.extract import extract, normalize_text
 from app.precheck import build_report
 from app.scenarios import evaluate
@@ -23,6 +24,7 @@ MAX_FILE = 5 * 1024 * 1024
 MAX_TEXT = 10_000
 MAX_BODY = MAX_FILE + 64 * 1024
 MAX_JSON = 64 * 1024
+KEYLESS_NOTICE = "Read by a simple pattern reader because no model key is set. Check every value."
 JSON_PATHS = ("/api/evaluate", "/api/precheck")
 
 # Keeps uploads in memory: the default spools files over 1 MB to disk.
@@ -134,6 +136,8 @@ def _check_text(text):
 
 
 def _with_notice(result):
+    if "notice" in result:
+        return result
     if all(result["fields"][name]["status"] != "stated" for name in ("price", "months")):
         result["notice"] = "No instalment offer found in this input."
     return result
@@ -159,6 +163,9 @@ async def api_extract(request: Request):
         raise HTTPException(400, "send either text or one image file")
     if has_text:
         text = _check_text(text)
+        if not os.environ.get("GEMINI_API_KEY"):
+            result = regex_reader.extract(text)
+            return _with_notice({**result, "ad_text": text, "notice": KEYLESS_NOTICE})
         result = await run_in_threadpool(_run_extract, text=text)
         return _with_notice({**result, "ad_text": text})
     data = await upload.read()
@@ -210,4 +217,6 @@ def api_precheck(body: Precheck):
         data = _sample(body.sample_id)
         return build_report({"market": data["market"], "fields": data["fields"]}, data["ad_text"])
     text = _check_text(body.text)
+    if not os.environ.get("GEMINI_API_KEY"):
+        return {**build_report(regex_reader.extract(text), text), "notice": KEYLESS_NOTICE}
     return build_report(_run_extract(text=text), text)

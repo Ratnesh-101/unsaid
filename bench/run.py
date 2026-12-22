@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 from app import assumptions, scenarios, vision
-from bench import baselines, realset, synthetic
+from bench import baselines, realset, stats, synthetic
 from bench.fields import FIELDS
 
 ROOT = Path(__file__).parent
@@ -437,6 +437,78 @@ def run_synthetic(n, seed, live):
     return cases, fields, rows, direct, direct_row, source, notes
 
 
+def ci_table(cases, rows, direct_row):
+    by_id = {c["id"]: c for c in cases}
+    n_cases = len(cases)
+    out = []
+
+    def truth_of(cid):
+        return by_id[cid]["truth"]["decision"]
+
+    def add(method, metric, k, n):
+        if n <= 0:
+            return
+        out.append(
+            [method, metric, n, f"{100.0 * k / n:.1f}%", stats.fmt_pct_interval(k, n)]
+        )
+
+    for method, method_rows in rows.items():
+        items = [(cid, r) for cid, r in method_rows.items() if cid in by_id]
+
+        add(
+            method,
+            "at0 accuracy",
+            sum(1 for cid, r in items if r["at0"]["verdict"] == truth_of(cid)),
+            len(items),
+        )
+
+        forced0 = [(cid, r) for cid, r in items if "forced_verdict" in r["at0"]]
+        add(
+            method,
+            "at0 forced accuracy",
+            sum(1 for cid, r in forced0 if r["at0"]["forced_verdict"] == truth_of(cid)),
+            len(forced0),
+        )
+
+        at1 = [(cid, r) for cid, r in items if "at1" in r]
+        add(
+            method,
+            "at1 accuracy",
+            sum(1 for cid, r in at1 if r["at1"]["verdict"] == truth_of(cid)),
+            len(at1),
+        )
+        forced1 = [(cid, r) for cid, r in at1 if "forced_verdict" in r["at1"]]
+        add(
+            method,
+            "at1 forced accuracy",
+            sum(1 for cid, r in forced1 if r["at1"]["forced_verdict"] == truth_of(cid)),
+            len(forced1),
+        )
+
+        if any("questions" in r for _, r in items):
+            decided = [(cid, r) for cid, r in items if r["questions"] is not None]
+            add(method, "decided", len(decided), len(items))
+            add(
+                method,
+                "accuracy (all)",
+                sum(1 for cid, r in items if r["final"] == truth_of(cid)),
+                len(items),
+            )
+            add(
+                method,
+                "accuracy when decided",
+                sum(1 for cid, r in decided if r["final"] == truth_of(cid)),
+                len(decided),
+            )
+
+    if direct_row is not None:
+        _, acc, wrong = direct_row
+        add("model asked directly", "accuracy", round(acc * n_cases), n_cases)
+        add("model asked directly", "wrong", round(wrong * n_cases), n_cases)
+
+    return table(["method", "metric", "n", "value", "95% Wilson CI"], out)
+
+
 def report(n, seed, live):
     cases, fields, rows, direct, direct_row, source, notes = run_synthetic(n, seed, live)
     agg = aggregate(cases, rows)
@@ -478,6 +550,8 @@ def report(n, seed, live):
                    [[m, pct(a["decided"]), "-" if a["mean_q"] is None else f"{a['mean_q']:.2f}",
                      pct(a["final_accuracy"]), pct(a["decided_accuracy"])]
                     for m, a in agg.items() if "decided" in a])
+    lines += ["", "### 95% Wilson confidence intervals", ""]
+    lines += ci_table(cases, rows, direct_row)
     lines += ["", "\"Always ask cash price\" asks that one question only. \"Accuracy (all)\" counts undecided cases "
               "as incorrect; \"accuracy when decided\" only counts the cases a method decided.", "",
               "### Our ranges by whether the case has an out-of-range true value", ""]

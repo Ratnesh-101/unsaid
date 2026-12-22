@@ -41,6 +41,34 @@ Cost error and range width are fractions of the price. Accuracy counts "can't te
 | always ask cash price | 6.5% | 0.92 | 6.5% | 100.0% |
 | random question order | 57.5% | 2.73 | 57.5% | 100.0% |
 
+### 95% Wilson confidence intervals
+
+| method | metric | n | value | 95% Wilson CI |
+|---|---|---|---|---|
+| ours | at0 accuracy | 200 | 0.5% | 0.1%..2.8% |
+| ours | at0 forced accuracy | 200 | 66.5% | 59.7%..72.7% |
+| ours | at1 accuracy | 200 | 11.5% | 7.8%..16.7% |
+| ours | at1 forced accuracy | 200 | 78.0% | 71.8%..83.2% |
+| ours | decided | 200 | 61.0% | 54.1%..67.5% |
+| ours | accuracy (all) | 200 | 61.0% | 54.1%..67.5% |
+| ours | accuracy when decided | 122 | 100.0% | 96.9%..100.0% |
+| missing=0 | at0 accuracy | 200 | 41.5% | 34.9%..48.4% |
+| midpoint fill | at0 accuracy | 200 | 58.0% | 51.1%..64.6% |
+| always ask cash price | at0 accuracy | 200 | 0.5% | 0.1%..2.8% |
+| always ask cash price | at0 forced accuracy | 200 | 66.5% | 59.7%..72.7% |
+| always ask cash price | at1 accuracy | 200 | 6.5% | 3.8%..10.8% |
+| always ask cash price | at1 forced accuracy | 200 | 71.5% | 64.9%..77.3% |
+| always ask cash price | decided | 200 | 6.5% | 3.8%..10.8% |
+| always ask cash price | accuracy (all) | 200 | 6.5% | 3.8%..10.8% |
+| always ask cash price | accuracy when decided | 13 | 100.0% | 77.2%..100.0% |
+| random question order | at0 accuracy | 200 | 0.5% | 0.1%..2.8% |
+| random question order | at0 forced accuracy | 200 | 66.5% | 59.7%..72.7% |
+| random question order | at1 accuracy | 200 | 8.0% | 5.0%..12.6% |
+| random question order | at1 forced accuracy | 200 | 70.5% | 63.8%..76.4% |
+| random question order | decided | 200 | 57.5% | 50.6%..64.1% |
+| random question order | accuracy (all) | 200 | 57.5% | 50.6%..64.1% |
+| random question order | accuracy when decided | 115 | 100.0% | 96.8%..100.0% |
+
 "Always ask cash price" asks that one question only. "Accuracy (all)" counts undecided cases as incorrect; "accuracy when decided" only counts the cases a method decided.
 
 ### Our ranges by whether the case has an out-of-range true value
