@@ -41,7 +41,7 @@ const RATES = ['bank_rate', 'apr', 'alt_rate', 'alt_savings', 'alt_borrow', 'alt
 
 const state = {
   offer: null, answers: {}, skipped: new Set(), overrides: {}, result: null,
-  baseline: null, scale: 0, assumptions: null, seq: 0, sample: null,
+  baseline: null, scale: 0, assumptions: null, seq: 0, sample: null, busy: false,
 };
 
 const market = () => state.offer.market;
@@ -230,8 +230,8 @@ function edited(name) {
   state.skipped.delete(name);
   clearFieldError($('f-' + name));
   describeSlot(name);
+  state.seq++;
   if (state.result) {
-    state.seq++;
     state.result = null;
     state.baseline = null;
     state.scale = 0;
@@ -271,23 +271,43 @@ function readOffer() {
 
 /* ---- calculation ---- */
 
+function setBusy(busy) {
+  for (const b of [$('confirm'), ...document.querySelectorAll('#question button, #answered button, #assume-form button')]) {
+    if (!b) continue;
+    b.disabled = busy;
+    b.setAttribute('aria-disabled', String(busy));
+  }
+  if (!busy) lockAssumptions();
+}
+
 async function calculate(focusTarget) {
+  if (state.busy) return false;
   const offer = readOffer();
   if (!offer) return false;
+  state.busy = true;
+  setBusy(true);
   const seq = ++state.seq;
+  let outcome = 'error';
   try {
     const result = await api('/api/evaluate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...offer, known: state.answers, overrides: state.overrides }),
     });
-    if (seq !== state.seq) return false;
-    state.result = result;
-    state.used = offer;
-    fail('');
+    outcome = seq === state.seq ? 'ok' : 'superseded';
+    if (outcome === 'ok') {
+      state.result = result;
+      state.used = offer;
+      fail('');
+    }
   } catch (e) {
     if (seq === state.seq) fail(e.message);
-    return false;
+    outcome = seq === state.seq ? 'error' : 'superseded';
+  } finally {
+    state.busy = false;
+    setBusy(false);
   }
+  if (outcome === 'superseded') return 'superseded';
+  if (outcome !== 'ok') return false;
   renderResult();
   if (focusTarget) {
     const el = $(focusTarget);
@@ -463,6 +483,12 @@ function renderQuestion(r) {
 
 const VERDICTS = { pay_now: 'Paying now costs less', plan: 'Paying over time costs less', same: 'About the same', cant_tell: 'Can’t tell yet' };
 
+function verdictLabel(r) {
+  if (r.verdict === 'pay_now' && r.advantage_min <= 0.005) return 'Paying now costs the same or less';
+  if (r.verdict === 'plan' && r.advantage_max >= -0.005) return 'Paying over time costs the same or less';
+  return VERDICTS[r.verdict];
+}
+
 function renderChange(was, now) {
   const same = k => Math.abs(was[k] - now[k]) < 0.005;
   const costSame = ['cost_min', 'cost_max', 'charges_min', 'charges_max', 'discount_min', 'discount_max'].every(same);
@@ -472,14 +498,14 @@ function renderChange(was, now) {
   const top = Math.max(...[was, now].flatMap(r => [Math.abs(r.advantage_min), Math.abs(r.advantage_max)]), 1);
   const row = (r, label, fill) => {
     const from = 50 + r.advantage_min / top * 49, to = 50 + r.advantage_max / top * 49;
-    return h('div', { class: 'side-row' }, h('span', {}, label + ': ', h('strong', {}, VERDICTS[r.verdict])),
+    return h('div', { class: 'side-row' }, h('span', {}, label + ': ', h('strong', {}, verdictLabel(r))),
       s('svg', { 'aria-hidden': 'true', focusable: 'false' },
         s('line', { x1: '50%', x2: '50%', y1: 0, y2: 18, stroke: '#17150f', 'stroke-width': 2 }),
         s('rect', { y: 4, height: 10, x: from + '%', width: Math.max(to - from, 0.8) + '%', fill, stroke: '#17150f', 'stroke-width': 1.5 })));
   };
   $('change').append(h('p', {}, h('strong', {}, note)), row(was, 'Before', '#fffdf7'), row(now, 'Now', '#17150f'),
     h('p', { class: 'side-axis', 'aria-hidden': 'true' }, h('span', {}, '← paying over time cheaper'), h('span', {}, 'paying now cheaper →')));
-  announce(note + ' Before: ' + VERDICTS[was.verdict] + '. Now: ' + VERDICTS[now.verdict] + '.');
+  announce(note + ' Before: ' + verdictLabel(was) + '. Now: ' + verdictLabel(now) + '.');
 }
 
 function showCosts() {
@@ -489,11 +515,14 @@ function showCosts() {
 }
 
 async function answer(term, value) {
+  if (state.busy) return;
   const before = state.result;
   state.answers[term] = value;
   const control = $('f-' + term);
   if (control) control.value = toInput(term, value);
-  if (!await calculate()) {
+  const outcome = await calculate();
+  if (outcome === 'superseded') return;
+  if (!outcome) {
     delete state.answers[term];
     if (control) control.value = '';
     return;
@@ -515,13 +544,19 @@ function renderAnswered() {
       h('button', {
         type: 'button', 'aria-label': 'Undo your answer for ' + (LABELS[term] || term),
         onclick: async () => {
-          delete state.answers[term];
+          if (state.busy) return;
+          const previous = state.answers[term];
           const control = $('f-' + term);
+          delete state.answers[term];
           if (control) { control.value = ''; describeSlot(term); }
           state.baseline = null;
-          if (await calculate()) {
+          const outcome = await calculate();
+          if (outcome === true) {
             $('q-title').focus({ preventScroll: true });
             showCosts();
+          } else if (outcome === false) {
+            state.answers[term] = previous;
+            if (control) { control.value = toInput(term, previous); describeSlot(term); }
           }
         },
       }, 'Undo')))));
@@ -536,6 +571,14 @@ function renderResult() {
   $('change').textContent = '';
   $('headline').textContent = '';
   $('headline').append(...headline(r));
+  const warnings = $('warnings');
+  warnings.textContent = '';
+  if (Array.isArray(r.warnings) && r.warnings.length > 0) {
+    warnings.append(...r.warnings.map(w => h('p', {}, w)));
+    warnings.hidden = false;
+  } else {
+    warnings.hidden = true;
+  }
   renderBreakEven(r);
   renderBars(r);
   renderQuestion(r);
@@ -666,13 +709,15 @@ function lockAssumptions() {
 }
 
 async function applyOverrides(next) {
-  if (!state.result) return false;
+  if (!state.result || state.busy) return false;
   const previous = state.overrides;
   const focused = $('assume-form').contains(document.activeElement) ? document.activeElement.id : 'assume-apply';
   state.overrides = next;
   state.baseline = null;
   state.scale = 0;
-  if (!await calculate()) {
+  const outcome = await calculate();
+  if (outcome === 'superseded') return false;
+  if (!outcome) {
     state.overrides = previous;
     return false;
   }
@@ -690,7 +735,9 @@ $('assume-form').addEventListener('submit', e => {
     const [low, high] = ['low', 'high'].map(side => {
       const text = String(data.get(term + '.' + side)).trim();
       if (text === '') return entry[side] === null ? null : NaN;
-      return Number(text) / scaleOf(entry.unit);
+      const bare = text.replace(/[,\s₹$%]/g, '');
+      if (bare === '') return NaN;
+      return Number(bare) / scaleOf(entry.unit);
     });
     if (!(Number.isFinite(low) && low >= 0 && (high === null || (Number.isFinite(high) && low <= high)))) {
       const control = e.target.elements[term + '.low'];
@@ -706,7 +753,7 @@ $('assume-form').addEventListener('submit', e => {
 
 /* ---- wiring ---- */
 
-$('ad').addEventListener('submit', e => { e.preventDefault(); calculate('headline'); });
+$('ad').addEventListener('submit', e => { e.preventDefault(); if (state.busy) return; calculate('headline'); });
 $('detail-close').addEventListener('click', () => $('detail').close());
 
 async function pickSample(id) {
@@ -715,6 +762,13 @@ async function pickSample(id) {
     for (const b of $('samples').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
   } catch (e) { fail(e.message); }
 }
+
+$('own-text').addEventListener('input', () => {
+  if ($('own-text').value) $('own-file').value = '';
+});
+$('own-file').addEventListener('change', () => {
+  if ($('own-file').files.length) $('own-text').value = '';
+});
 
 $('own-form').addEventListener('submit', async e => {
   e.preventDefault();
@@ -737,7 +791,7 @@ $('own-form').addEventListener('submit', async e => {
     $('ad').scrollIntoView({ block: 'start' });
     $('f-price').focus({ preventScroll: true });
   } catch (err) {
-    status.textContent = err.status === 503 && !/busy/i.test(err.message)
+    status.textContent = err.status === 503 && /GEMINI_API_KEY/.test(err.message)
       ? 'Reading your own offer needs a model key on the server (' + err.message + '). The sample offers work without one.'
       : err.message;
   } finally {

@@ -40,15 +40,25 @@ def test_stated_needs_verbatim_snippet(monkeypatch):
     assert fields["fee"] == {"status": "missing", "value": None, "snippet": None}
 
 
-@pytest.mark.parametrize("name,value", [
-    ("price", 0), ("price", -5), ("price", "1200"), ("price", float("nan")), ("price", True),
-    ("months", 0), ("months", 1.5), ("months", 1000), ("apr", 29.99), ("fee", -1),
-    ("fee", float("inf")), ("interest_type", "maybe"), ("monthly_payment", 0),
-    ("cash_discount", 10 ** 400),
+@pytest.mark.parametrize("name,value,snippet", [
+    ("price", 0, "$0"),
+    ("price", -5, "-$5"),
+    ("price", "1200", "1200"),
+    ("price", float("nan"), "nan"),
+    ("price", True, "true"),
+    ("months", 0, "0 months"),
+    ("months", 1.5, "1.5 months"),
+    ("months", 1000, "1000 months"),
+    ("apr", 29.99, "2999%"),
+    ("fee", -1, "-$1"),
+    ("fee", float("inf"), "inf"),
+    ("interest_type", "maybe", "maybe"),
+    ("monthly_payment", 0, "$0/mo"),
+    ("cash_discount", 10 ** 400, "1e400"),
 ])
-def test_bad_values_become_ambiguous(monkeypatch, name, value):
-    fake(monkeypatch, reply(**{name: ("stated", value, "Sofa")}))
-    assert ex.extract(text=AD)["fields"][name] == {"status": "ambiguous", "value": None, "snippet": "Sofa"}
+def test_bad_values_become_ambiguous(monkeypatch, name, value, snippet):
+    fake(monkeypatch, reply(**{name: ("stated", value, snippet)}))
+    assert ex.extract(text=f"{AD} {snippet}")["fields"][name] == {"status": "ambiguous", "value": None, "snippet": snippet}
 
 
 def test_discount_not_below_price(monkeypatch):
@@ -262,3 +272,31 @@ def test_unsupported_waived_interest_cannot_make_promo_apr_usable(monkeypatch):
     assert fields["interest_type"]["value"] is None
     assert fields["apr"]["status"] == "ambiguous"
     assert fields["apr"]["value"] is None
+
+
+def test_complete_json_sends_store_false(monkeypatch):
+    bodies = []
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+
+    def capture_post(*args, **kwargs):
+        bodies.append(kwargs.get("json"))
+        return httpx.Response(200, json=OK)
+
+    monkeypatch.setattr(vision.httpx, "post", capture_post)
+    monkeypatch.setattr(vision.time, "sleep", lambda *_: None)
+    vision.complete_json("Extract the loan fields as JSON", {})
+    assert bodies and bodies[0]["store"] is False
+
+
+def test_incomplete_reply_raises_model_error(monkeypatch):
+    respond(monkeypatch, httpx.Response(200, json={"status": "in_progress", "steps": []}))
+    with pytest.raises(vision.ModelError, match="did not complete"):
+        vision.complete_json("Extract the loan fields as JSON", {})
+
+
+def test_non_object_json_reply_raises_model_error(monkeypatch):
+    respond(monkeypatch, httpx.Response(200, json={"status": "completed", "steps": [
+        {"type": "model_output", "content": [{"type": "text", "text": "[]"}]},
+    ]}))
+    with pytest.raises(vision.ModelError, match="not an object"):
+        vision.complete_json("Extract the loan fields as JSON", {})

@@ -1,3 +1,4 @@
+# bench/run.py
 """python -m bench.run  ->  bench/results/results.md (results_model.md with --model)"""
 import argparse
 import hashlib
@@ -136,7 +137,8 @@ class Evaluator:
         if key not in self.cache:
             offer = {"market": case["market"], "price": case["price"], "months": case["months"], "terms": terms}
             r = scenarios.evaluate(offer, known=dict(known))
-            self.cache[key] = {k: r[k] for k in ("verdict", "cost_min", "cost_max", "question", "unknowns")}
+            self.cache[key] = {k: r[k] for k in ("verdict", "cost_min", "cost_max", "question", "unknowns",
+                                                 "share_pay_now")}
         return self.cache[key]
 
 
@@ -208,10 +210,17 @@ def questions_to_decide(steps):
     return None
 
 
+def forced_verdict(result):
+    """A definite decision even when the engine says \"can't tell\": follow the simulated buyers' majority."""
+    if result["verdict"] != "cant_tell":
+        return result["verdict"]
+    return "pay_now" if result["share_pay_now"] > 0.5 else "plan" if result["share_pay_now"] < 0.5 else "same"
+
+
 def summarise(case, result):
     truth = case["truth"]
     cost = (result["cost_min"] + result["cost_max"]) / 2
-    return {"verdict": result["verdict"], "cost": cost,
+    return {"verdict": result["verdict"], "forced_verdict": forced_verdict(result), "cost": cost,
             "covered": result["cost_min"] - TOL <= truth["total_cost"] <= result["cost_max"] + TOL,
             "width": (result["cost_max"] - result["cost_min"]) / case["price"]}
 
@@ -258,6 +267,8 @@ def aggregate(cases, rows):
             a[at] = {
                 "cost_error": mean(abs(x["cost"] - c["truth"]["total_cost"]) / c["price"] for c, x in items),
                 "accuracy": mean(x["verdict"] == c["truth"]["decision"] for c, x in items),
+                "forced_accuracy": mean(x["forced_verdict"] == c["truth"]["decision"] for c, x in items)
+                                   if "forced_verdict" in items[0][1] else None,
                 "wrong": mean(x["verdict"] not in ("cant_tell", c["truth"]["decision"]) for c, x in items),
                 "coverage": mean(x["covered"] for _, x in items) if "covered" in items[0][1] else None,
                 "width": mean(x["width"] for _, x in items) if "width" in items[0][1] else None,
@@ -267,6 +278,8 @@ def aggregate(cases, rows):
             a["decided"] = mean(x is not None for x in q)
             a["mean_q"] = mean(x for x in q if x is not None)
             a["final_accuracy"] = mean(g["final"] == by_id[i]["truth"]["decision"] for i, g in got.items())
+            a["decided_accuracy"] = mean(g["final"] == by_id[i]["truth"]["decision"] for i, g in got.items()
+                                         if g["questions"] is not None)
         out[method] = a
     return out
 
@@ -356,14 +369,18 @@ def aggregate_losses(agg, fields):
         for at, label in (("at0", "0 questions"), ("at1", "1 question")):
             if at not in a or at not in ours:
                 continue
-            for key, name, higher in (("cost_error", "cost error / price", False), ("accuracy", "decision accuracy", True),
+            for key, name, higher in (("cost_error", "cost error / price", False),
+                                      ("accuracy", "decision accuracy", True),
+                                      ("forced_accuracy", "forced-choice decision accuracy", True),
                                       ("wrong", "wrong-decision rate", False), ("coverage", "range coverage", True),
                                       ("width", "range width / price", False)):
                 cmp(method, f"{name}, {label}", a[at][key], ours[at][key], higher)
         for key, name, higher in (("decided", "share decided", True), ("mean_q", "mean questions when decided", False),
-                                  ("final_accuracy", "final decision accuracy", True)):
-            # Mean questions is only comparable when the baseline decides at least as many cases.
-            if key != "mean_q" or a.get("decided", 0) >= ours.get("decided", 0):
+                                  ("final_accuracy", "final decision accuracy (all)", True),
+                                  ("decided_accuracy", "accuracy when decided", True)):
+            # Mean questions and accuracy when decided are only comparable when the baseline
+            # decides at least as many cases.
+            if key not in ("mean_q", "decided_accuracy") or a.get("decided", 0) >= ours.get("decided", 0):
                 cmp(method, name, a.get(key), ours.get(key), higher)
     return out
 
@@ -442,22 +459,27 @@ def report(n, seed, live):
                     for m in names])
     lines += ["", f"### Estimates and decisions (extraction: {source})", "",
               "Cost error and range width are fractions of the price. Accuracy counts \"can't tell\" as not correct; "
-              "wrong = a definite verdict that is false. Point baselines have no range.", ""]
+              "wrong = a definite verdict that is false. Forced-choice accuracy forces a decision from the simulated "
+              "buyers' pay-now share whenever the engine says \"can't tell\" (point baselines and the model asked "
+              "directly have no such grid). Point baselines have no range.", ""]
     body = []
     for method, a in agg.items():
         for at, q in (("at0", 0), ("at1", 1)):
             if at in a and not (at == "at1" and method not in ("ours", "always ask cash price", "random question order")):
                 x = a[at]
-                body.append([method, q, f"{x['cost_error']:.4f}", pct(x["accuracy"]), pct(x["wrong"]),
-                             pct(x["coverage"]), "-" if x["width"] is None else f"{x['width']:.4f}"])
+                body.append([method, q, f"{x['cost_error']:.4f}", pct(x["accuracy"]), pct(x["forced_accuracy"]),
+                             pct(x["wrong"]), pct(x["coverage"]), "-" if x["width"] is None else f"{x['width']:.4f}"])
     body.append(["model asked directly", 0] + ([f"{direct_row[0]:.4f}" if direct_row[0] is not None else "-",
-                pct(direct_row[1]), pct(direct_row[2]), "-", "-"] if direct_row else ["not run"] * 5))
-    lines += table(["method", "questions", "cost error", "decision accuracy", "wrong", "range coverage", "range width"], body)
+                pct(direct_row[1]), "-", pct(direct_row[2]), "-", "-"] if direct_row else ["not run"] * 6))
+    lines += table(["method", "questions", "cost error", "decision accuracy", "forced-choice accuracy", "wrong",
+                    "range coverage", "range width"], body)
     lines += ["", "### Questions needed for a definite verdict", ""]
-    lines += table(["method", "decided", "mean questions when decided", "accuracy once stopped"],
-                   [[m, pct(a["decided"]), "-" if a["mean_q"] is None else f"{a['mean_q']:.2f}", pct(a["final_accuracy"])]
+    lines += table(["method", "decided", "mean questions when decided", "accuracy (all)", "accuracy when decided"],
+                   [[m, pct(a["decided"]), "-" if a["mean_q"] is None else f"{a['mean_q']:.2f}",
+                     pct(a["final_accuracy"]), pct(a["decided_accuracy"])]
                     for m, a in agg.items() if "decided" in a])
-    lines += ["", "\"Always ask cash price\" asks that one question only.", "",
+    lines += ["", "\"Always ask cash price\" asks that one question only. \"Accuracy (all)\" counts undecided cases "
+              "as incorrect; \"accuracy when decided\" only counts the cases a method decided.", "",
               "### Our ranges by whether the case has an out-of-range true value", ""]
     split = []
     for label, flag in (("all values in range", False), ("some value outside", True)):

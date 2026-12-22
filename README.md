@@ -35,7 +35,7 @@ python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt && 
 
 Then open <http://127.0.0.1:8000>. The Windows line was tested on a copy of the project on Windows 11 with Python 3.13. The macOS / Linux line has not been tested.
 
-Tests (`232 passed`):
+Tests (`249 passed`):
 
 ```powershell
 .venv\Scripts\python -m pytest -q
@@ -122,7 +122,7 @@ The ranges in [`data/assumptions.v1.json`](data/assumptions.v1.json) have **no s
 | Cost of borrowing, per year | 11% to 24% | 8% to 36% |
 | Card balance rate, per year | 30% to 45% | 20% to 30% |
 
-The India calculation also applies 18% GST to interest and to the processing fee. This is a constant in `app/engine.py`; verify it for your case.
+The India calculation also applies 18% GST to interest and to the processing fee. This is a constant in `app/engine.py`; verify it for your case. Whether the 18% GST on interest applies to non-card EMIs is unverified.
 
 The lower end of the US monthly payment range is capped at half the clearing payment, unless you edit it.
 
@@ -155,7 +155,7 @@ O_m        = E + 0.18 * interest_m             (+ 1.18 * F in month 1)
 
 ### US (deferred or waived interest)
 
-- **Deferred:** each month `balance * APR / 12` is tracked on the unpaid balance. You pay the monthly payment. If a balance remains after month `N`, the model assumes you pay it then, together with all the tracked interest. If the balance is cleared, no interest is charged.
+- **Deferred:** each month `balance * APR / 12` is tracked on the unpaid balance. You pay the monthly payment. If a balance remains after month `N`, the model assumes you pay it then, together with all the tracked interest. If the balance is cleared, no interest is charged. Interest is tracked monthly without daily compounding, so the modelled deferred interest is likely low.
 - **Waived:** `N` equal payments of `P / N`, no interest.
 - A fee is added to the first payment.
 
@@ -188,9 +188,10 @@ The benchmark is in `bench/`. It compares our method with simple baselines (a re
 
 ```powershell
 .venv\Scripts\python -m bench.run
+.venv\Scripts\python -m bench.run --model --n 48
 ```
 
-On macOS / Linux use `.venv/bin/python -m bench.run`. It writes `bench/results/results.md`, replacing the existing file. Options:
+On macOS / Linux use `.venv/bin/python -m bench.run` and `.venv/bin/python -m bench.run --model --n 48`. The first writes `bench/results/results.md`, replacing the existing file; the `--model` run writes `bench/results/results_model.md`. A repeat with a different seed can be kept in its own folder with `--out` (the seed-20261301 run below lives in `bench/results/seed_20261301/`). Options:
 
 | Option | Effect |
 |---|---|
@@ -201,46 +202,46 @@ On macOS / Linux use `.venv/bin/python -m bench.run`. It writes `bench/results/r
 
 ### Results
 
-Copied from [`bench/results/results.md`](bench/results/results.md) (200 synthetic cases, regex extraction) and [`bench/results/results_model.md`](bench/results/results_model.md) (48 synthetic cases, model extraction).
+Copied from [`bench/results/results.md`](bench/results/results.md) (200 synthetic cases, seed 20261222, regex extraction), [`bench/results/results_model.md`](bench/results/results_model.md) (48 synthetic cases, seed 20261222, model extraction, written by the `--model --n 48` run) and [`bench/results/seed_20261301/results.md`](bench/results/seed_20261301/results.md) (200 synthetic cases, seed 20261301, regex extraction, a fresh-seed repeat).
 
-**These are synthetic cases only, not real-world accuracy.** Ground truth is our own engine applied to hidden true values, so the engine scores itself. The ad text is rendered from a few templates, which flatters parsers — the regex parser and the templates were written together.
+**These are synthetic cases only, not real-world accuracy.** Ground truth is our own engine applied to hidden true values, so the engine scores itself. The ad text is rendered from a few templates, which flatters parsers — the regex parser and the templates were written together. In-range synthetic draws copy the assumption bounds in [`data/assumptions.v1.json`](data/assumptions.v1.json), so the 100.0% coverage on the "all values in range" subset is by construction, not evidence.
 
-#### 200 synthetic cases (regex extraction)
+#### 200 synthetic cases (regex extraction, seed 20261222)
 
-200 cases, seed 20261222; 90 have at least one true value outside the generator's in-range bounds. In this run our model extractor and "model asked directly" were not run (they are run in the 48-case run below), so the rows below use the regex parser's extraction (field F1 0.941, missing-term recall 100.0%) and compare only missing-term handling and question choice.
+200 cases, seed 20261222; 85 have at least one true value outside the generator's in-range bounds. In this run our model extractor and "model asked directly" were not run (they are run in the 48-case run below), so the rows below use the regex parser's extraction (field F1 0.941, missing-term recall 100.0%) and compare only missing-term handling and question choice.
 
 Estimates and decisions (extraction: regex parser):
 
-| method | questions | cost error | decision accuracy | wrong | range coverage | range width |
-|---|---|---|---|---|---|---|
-| ours | 0 | 0.0574 | 1.0% | 0.0% | 91.5% | 0.2122 |
-| ours | 1 | 0.0455 | 17.5% | 0.0% | 90.0% | 0.1680 |
-| missing=0 | 0 | 0.1121 | 48.0% | 52.0% | - | - |
-| midpoint fill | 0 | 0.0607 | 69.0% | 31.0% | - | - |
-| always ask cash price | 0 | 0.0574 | 1.0% | 0.0% | 91.5% | 0.2122 |
-| always ask cash price | 1 | 0.0455 | 9.5% | 0.0% | 89.5% | 0.1492 |
-| random question order | 0 | 0.0574 | 1.0% | 0.0% | 91.5% | 0.2122 |
-| random question order | 1 | 0.0533 | 7.5% | 0.0% | 87.5% | 0.1732 |
-| model asked directly | 0 | not run | not run | not run | not run | not run |
+| method | questions | cost error | decision accuracy | forced-choice accuracy | wrong | range coverage | range width |
+|---|---|---|---|---|---|---|---|
+| ours | 0 | 0.0574 | 1.0% | 64.5% | 0.0% | 91.5% | 0.2122 |
+| ours | 1 | 0.0450 | 17.5% | 79.0% | 0.0% | 90.0% | 0.1661 |
+| missing=0 | 0 | 0.1121 | 42.5% | - | 43.5% | - | - |
+| midpoint fill | 0 | 0.0607 | 66.0% | - | 28.5% | - | - |
+| always ask cash price | 0 | 0.0574 | 1.0% | 64.5% | 0.0% | 91.5% | 0.2122 |
+| always ask cash price | 1 | 0.0455 | 9.0% | 70.5% | 0.0% | 89.5% | 0.1492 |
+| random question order | 0 | 0.0574 | 1.0% | 64.5% | 0.0% | 91.5% | 0.2122 |
+| random question order | 1 | 0.0533 | 7.5% | 69.5% | 0.0% | 87.5% | 0.1732 |
+| model asked directly | 0 | not run | not run | not run | not run | not run | not run |
 
-Questions needed for a definite verdict:
+Questions needed for a definite verdict ("Always ask cash price" asks that one question only. "Accuracy (all)" counts undecided cases as incorrect; "accuracy when decided" only counts the cases a method decided.):
 
-| method | decided | mean questions when decided | accuracy once stopped |
-|---|---|---|---|
-| ours | 72.0% | 2.28 | 69.5% |
-| always ask cash price | 9.5% | 0.89 | 9.5% |
-| random question order | 71.0% | 2.98 | 68.5% |
+| method | decided | mean questions when decided | accuracy (all) | accuracy when decided |
+|---|---|---|---|---|
+| ours | 66.5% | 2.27 | 64.0% | 96.2% |
+| always ask cash price | 9.0% | 0.89 | 9.0% | 100.0% |
+| random question order | 63.5% | 2.89 | 61.0% | 96.1% |
 
 Our ranges by whether the case has an out-of-range true value:
 
 | subset | n | range coverage | range width |
 |---|---|---|---|
-| all values in range | 110 | 100.0% | 0.2138 |
-| some value outside | 90 | 81.1% | 0.2104 |
+| all values in range | 115 | 100.0% | 0.2196 |
+| some value outside | 85 | 80.0% | 0.2023 |
 
-#### 48 synthetic cases (model extraction)
+#### 48 synthetic cases (model extraction, seed 20261222)
 
-48 cases, seed 20261222; 26 have at least one true value outside the generator's in-range bounds. Extraction uses the Gemini API model `gemini-3.5-flash-lite`; 0 of 48 calls failed, and failures count as nothing extracted. "Model asked directly" answered 48 of 48; unanswered count as not correct.
+48 cases, seed 20261222; 25 have at least one true value outside the generator's in-range bounds. Extraction uses the Gemini API model `gemini-3.5-flash-lite`; 0 of 48 calls failed, and failures count as nothing extracted. "Model asked directly" answered 48 of 48; unanswered count as not correct. `bench/saved/direct` holds 152 saved replies, but only 48 cases are reported in [`bench/results/results_model.md`](bench/results/results_model.md).
 
 Extraction:
 
@@ -252,52 +253,94 @@ Extraction:
 
 Estimates and decisions (extraction: model):
 
-| method | questions | cost error | decision accuracy | wrong | range coverage | range width |
-| --- | --- | --- | --- | --- | --- | --- |
-| ours | 0 | 0.0619 | 4.2% | 0.0% | 83.3% | 0.1813 |
-| ours | 1 | 0.0515 | 16.7% | 0.0% | 77.1% | 0.1295 |
-| missing=0 | 0 | 0.1162 | 35.4% | 64.6% | - | - |
-| midpoint fill | 0 | 0.0587 | 77.1% | 22.9% | - | - |
-| always ask cash price | 0 | 0.0619 | 4.2% | 0.0% | 83.3% | 0.1813 |
-| always ask cash price | 1 | 0.0442 | 16.7% | 0.0% | 83.3% | 0.1177 |
-| random question order | 0 | 0.0619 | 4.2% | 0.0% | 83.3% | 0.1813 |
-| random question order | 1 | 0.0516 | 10.4% | 0.0% | 79.2% | 0.1383 |
-| model asked directly | 0 | 0.1604 | 37.5% | 58.3% | - | - |
+| method | questions | cost error | decision accuracy | forced-choice accuracy | wrong | range coverage | range width |
+|---|---|---|---|---|---|---|---|
+| ours | 0 | 0.0619 | 4.2% | 72.9% | 0.0% | 83.3% | 0.1813 |
+| ours | 1 | 0.0515 | 16.7% | 85.4% | 0.0% | 77.1% | 0.1295 |
+| missing=0 | 0 | 0.1162 | 31.2% | - | 54.2% | - | - |
+| midpoint fill | 0 | 0.0587 | 72.9% | - | 18.8% | - | - |
+| always ask cash price | 0 | 0.0619 | 4.2% | 72.9% | 0.0% | 83.3% | 0.1813 |
+| always ask cash price | 1 | 0.0442 | 16.7% | 79.2% | 0.0% | 83.3% | 0.1177 |
+| random question order | 0 | 0.0619 | 4.2% | 72.9% | 0.0% | 83.3% | 0.1813 |
+| random question order | 1 | 0.0516 | 10.4% | 79.2% | 0.0% | 79.2% | 0.1383 |
+| model asked directly | 0 | 0.1604 | 37.5% | - | 58.3% | - | - |
 
 Questions needed for a definite verdict:
 
-| method | decided | mean questions when decided | accuracy once stopped |
-| --- | --- | --- | --- |
-| ours | 75.0% | 2.17 | 75.0% |
-| always ask cash price | 16.7% | 0.75 | 16.7% |
-| random question order | 75.0% | 2.67 | 75.0% |
+| method | decided | mean questions when decided | accuracy (all) | accuracy when decided |
+|---|---|---|---|---|
+| ours | 72.9% | 2.14 | 72.9% | 100.0% |
+| always ask cash price | 16.7% | 0.75 | 16.7% | 100.0% |
+| random question order | 72.9% | 2.66 | 72.9% | 100.0% |
 
 Our ranges by whether the case has an out-of-range true value:
 
 | subset | n | range coverage | range width |
-| --- | --- | --- | --- |
-| all values in range | 22 | 100.0% | 0.1980 |
-| some value outside | 26 | 69.2% | 0.1672 |
+|---|---|---|---|
+| all values in range | 23 | 100.0% | 0.1988 |
+| some value outside | 25 | 68.0% | 0.1652 |
 
-Cost error and range width are fractions of the price. Decision accuracy counts "can't tell" as not correct; "wrong" is a definite verdict that is false. Our 0-question decision accuracy is low because with no questions we answer "can't tell" rather than guess; `missing=0` and `midpoint fill` always guess a definite verdict, so they are correct more often but also wrong far more often (52.0% and 31.0% wrong in the 200-case run, 64.6% and 22.9% in the 48-case run).
+#### 200 synthetic cases (regex extraction, fresh seed 20261301)
 
-Where a baseline beats us (averages), 200-case run:
+A repeat on a fresh seed: 200 cases, seed 20261301; 74 have at least one true value outside the generator's in-range bounds. Model extraction and "model asked directly" were not run (saved outputs for 0 of 200 cases), so the rows use the regex parser's extraction (field F1 0.951, missing-term recall 100.0%) and compare only missing-term handling and question choice.
 
-- `missing=0` beats us on decision accuracy, 0 questions: 0.4800 vs 0.0100
-- `midpoint fill` beats us on decision accuracy, 0 questions: 0.6900 vs 0.0100
-- `always ask cash price` beats us on range width / price, 1 question: 0.1492 vs 0.1680
+Estimates and decisions (extraction: regex parser):
 
-Where a baseline beats us (averages), 48-case run:
+| method | questions | cost error | decision accuracy | forced-choice accuracy | wrong | range coverage | range width |
+|---|---|---|---|---|---|---|---|
+| ours | 0 | 0.0589 | 0.5% | 66.0% | 0.0% | 95.5% | 0.2228 |
+| ours | 1 | 0.0433 | 15.5% | 76.5% | 0.0% | 95.0% | 0.1658 |
+| missing=0 | 0 | 0.1170 | 41.0% | - | 47.0% | - | - |
+| midpoint fill | 0 | 0.0608 | 55.5% | - | 37.5% | - | - |
+| always ask cash price | 0 | 0.0589 | 0.5% | 66.0% | 0.0% | 95.5% | 0.2228 |
+| always ask cash price | 1 | 0.0473 | 6.5% | 71.5% | 0.0% | 96.0% | 0.1565 |
+| random question order | 0 | 0.0589 | 0.5% | 66.0% | 0.0% | 95.5% | 0.2228 |
+| random question order | 1 | 0.0495 | 9.5% | 73.0% | 0.0% | 93.5% | 0.1691 |
+| model asked directly | 0 | not run | not run | not run | not run | not run | not run |
+
+Questions needed for a definite verdict:
+
+| method | decided | mean questions when decided | accuracy (all) | accuracy when decided |
+|---|---|---|---|---|
+| ours | 68.5% | 2.21 | 68.5% | 100.0% |
+| always ask cash price | 6.5% | 0.92 | 6.5% | 100.0% |
+| random question order | 65.0% | 2.69 | 65.0% | 100.0% |
+
+Our ranges by whether the case has an out-of-range true value:
+
+| subset | n | range coverage | range width |
+|---|---|---|---|
+| all values in range | 126 | 100.0% | 0.2060 |
+| some value outside | 74 | 87.8% | 0.2513 |
+
+#### Notes on the columns
+
+Cost error and range width are fractions of the price. Decision accuracy counts "can't tell" as not correct; "wrong" is a definite verdict that is false. Forced-choice accuracy is the grid majority: when the engine says "can't tell", it forces a decision from the simulated buyers' pay-now share. Only methods that run the grid have a forced-choice figure and a range (`ours`, `always ask cash price`, `random question order`); `missing=0`, `midpoint fill` and `model asked directly` answer from a point estimate, so their cells are "-". Our 0-question decision accuracy is low because with no questions we answer "can't tell" rather than guess; `missing=0` and `midpoint fill` always guess a definite verdict, so they are correct more often but also wrong far more often (43.5% and 28.5% wrong in the seed-20261222 200-case run, 54.2% and 18.8% in the 48-case run, 47.0% and 37.5% in the seed-20261301 run). When a decision must be made, compare the forced-choice column instead.
+
+Where a baseline beats us (averages), seed-20261222 200-case run:
+
+- `missing=0` beats us on decision accuracy, 0 questions: 0.4250 vs 0.0100
+- `midpoint fill` beats us on decision accuracy, 0 questions: 0.6600 vs 0.0100
+- `always ask cash price` beats us on range width / price, 1 question: 0.1492 vs 0.1661
+
+Where a baseline beats us (averages), 48-case model run:
 
 - `regex parser` beats us on missing-term recall: 1.0000 vs 0.9820
-- `missing=0` beats us on decision accuracy, 0 questions: 0.3542 vs 0.0417
+- `missing=0` beats us on decision accuracy, 0 questions: 0.3125 vs 0.0417
 - `midpoint fill` beats us on cost error / price, 0 questions: 0.0587 vs 0.0619
-- `midpoint fill` beats us on decision accuracy, 0 questions: 0.7708 vs 0.0417
+- `midpoint fill` beats us on decision accuracy, 0 questions: 0.7292 vs 0.0417
 - `always ask cash price` beats us on cost error / price, 1 question: 0.0442 vs 0.0515
 - `always ask cash price` beats us on range coverage, 1 question: 0.8333 vs 0.7708
 - `always ask cash price` beats us on range width / price, 1 question: 0.1177 vs 0.1295
 - `random question order` beats us on range coverage, 1 question: 0.7917 vs 0.7708
 - `model asked directly` beats us on decision accuracy: 0.3750 vs 0.0417
+
+Where a baseline beats us (averages), seed-20261301 200-case run:
+
+- `missing=0` beats us on decision accuracy, 0 questions: 0.4100 vs 0.0050
+- `midpoint fill` beats us on decision accuracy, 0 questions: 0.5550 vs 0.0050
+- `always ask cash price` beats us on range coverage, 1 question: 0.9600 vs 0.9500
+- `always ask cash price` beats us on range width / price, 1 question: 0.1565 vs 0.1658
 
 **Real offers:** not run. 0 of 25 development slots are filled, and the held-out set has not been read. See [`bench/offers/COLLECTING.md`](bench/offers/COLLECTING.md) for what to collect. No real-world accuracy is claimed.
 
@@ -305,8 +348,10 @@ Where a baseline beats us (averages), 48-case run:
 
 - No assumption range is sourced or verified.
 - Results depend on the ranges chosen. A true value outside a range can fall outside the result.
+- Benchmark synthetic cases whose true values are in range are drawn from the same bounds as [`data/assumptions.v1.json`](data/assumptions.v1.json), so their range coverage is by construction.
 - The grid samples points, weights them equally and is not a probability model.
-- The schedules are simplified. Real plans may differ in billing dates, day counts, rounding, minimum-payment rules, late fees, penalty rates, foreclosure charges, taxes and refunds. Late or missed payments are not modelled.
+- The schedules are simplified. Real plans may differ in billing dates, day counts, rounding, minimum-payment rules, late fees, penalty rates, foreclosure charges, taxes and refunds. Late or missed payments are not modelled. US deferred interest is tracked monthly without daily compounding, so the modelled interest is likely low.
+- The India calculation adds 18% GST to interest; whether that GST applies to non-card EMIs is unverified.
 - Only India and US offers, in English.
 - Model extraction can misread an offer, especially from a screenshot.
 - The API accepts plans of up to 120 months.

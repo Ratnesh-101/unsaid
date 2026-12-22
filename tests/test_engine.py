@@ -135,3 +135,24 @@ def test_discount_at_or_above_price(discount):
         engine.nominal_apr(100, [100], discount)
     with pytest.raises(ValueError):
         engine.cost_summary(100, [100], discount)
+
+
+def test_us_deferred_negligible_shortfall_cleared_by_last_instalment():
+    result = engine.us_deferred(1000, 12, 0.2999, 83.33)
+    assert result["back_interest"] == 0
+    assert result["remaining_balance"] == 0
+    assert result["charges"] == 0
+    assert result["total_paid"] == pytest.approx(1000, abs=0.01)
+    assert result["outflows"][-1] == pytest.approx(83.33 + 0.04, abs=0.01)
+    assert result["note"]
+
+
+def test_us_deferred_material_shortfall_still_incurs_back_interest():
+    result = engine.us_deferred(1000, 12, 0.2999, 83.00)
+    assert result["back_interest"] > 0
+    assert result["note"] is None
+
+
+def test_us_deferred_exact_payoff_produces_no_note():
+    result = engine.us_deferred(1200, 12, 0.2999, 100)
+    assert result["note"] is None

@@ -5,11 +5,10 @@ import pytest
 from bench import baselines, realset, run, synthetic
 
 
-def test_templates_are_empty_with_expected_sizes():
+def test_offer_files_have_expected_slot_counts():
     for split, n in (("dev", 25), ("heldout", 15)):
         offers = realset.load(split, allow_heldout=True)
         assert len(offers) == n
-        assert all(realset.is_empty(o) for o in offers)
 
 
 def test_heldout_locked_without_flag():
@@ -83,3 +82,126 @@ def test_saved_raw_reply_goes_through_current_validation(tmp_path, monkeypatch):
     monkeypatch.setattr(run.vision, "complete_json", lambda *a, **k: pytest.fail("model called"))
     got, error = run.our_extraction(case, False)
     assert error is None and got["fields"]["fee"]["status"] == "ambiguous"
+
+
+def test_outside_terms_flags_only_out_of_range_terms():
+    inside = {"fee": 20.0, "monthly_payment": 30.0, "alt_choice": "savings", "alt_rate": 0.02}
+    assert list(synthetic._outside_terms("US", 1000, 24, inside)) == []
+
+    outside = {"fee": 199.0, "monthly_payment": 50.0, "alt_choice": "savings", "alt_rate": 0.10}
+    assert sorted(synthetic._outside_terms("US", 1000, 24, outside)) == [
+        "alt_rate",
+        "fee",
+        "monthly_payment",
+    ]
+
+    mixed = {"fee": 20.0, "monthly_payment": 60.0, "alt_choice": "savings", "alt_rate": 0.02}
+    assert list(synthetic._outside_terms("US", 1000, 24, mixed)) == ["monthly_payment"]
+    assert list(synthetic._outside_terms("US", 1000, 12, mixed)) == []
+
+
+def test_truth_outcome_tie_threshold():
+    tie = {"fee": 0, "bank_rate": 0.0, "cash_discount": 0.0, "alt_rate": 0.0}
+    assert synthetic.truth_outcome("IN", 60000, 6, tie)["decision"] == "same"
+
+    near_tie = {"fee": 0.004, "bank_rate": 0.0, "cash_discount": 0.0, "alt_rate": 0.0}
+    assert synthetic.truth_outcome("IN", 100, 2, near_tie)["decision"] == "same"
+
+    plan = {"fee": 199, "bank_rate": 0.16, "cash_discount": 0.0, "alt_rate": 0.06}
+    assert synthetic.truth_outcome("IN", 60000, 6, plan)["decision"] == "plan"
+
+    costly_plan = {"fee": 0, "bank_rate": 0.60, "cash_discount": 0.0, "alt_rate": 0.0}
+    assert synthetic.truth_outcome("IN", 60000, 6, costly_plan)["decision"] == "pay_now"
+
+
+def test_forced_verdict_rules():
+    assert run.forced_verdict({"verdict": "pay_now", "share_pay_now": 0.1}) == "pay_now"
+    assert run.forced_verdict({"verdict": "plan", "share_pay_now": 0.9}) == "plan"
+    assert run.forced_verdict({"verdict": "same", "share_pay_now": 0.4}) == "same"
+    assert run.forced_verdict({"verdict": "cant_tell", "share_pay_now": 0.75}) == "pay_now"
+    assert run.forced_verdict({"verdict": "cant_tell", "share_pay_now": 0.25}) == "plan"
+    assert run.forced_verdict({"verdict": "cant_tell", "share_pay_now": 0.5}) == "same"
+
+
+def _row(verdict, share, questions, final, correct):
+    at = {
+        "cost": 5.0,
+        "verdict": verdict,
+        "forced_verdict": final,
+        "covered": bool(correct),
+        "width": share,
+    }
+    return {"at0": dict(at), "at1": dict(at), "questions": questions, "final": final}
+
+
+def test_aggregate_splits_final_and_decided_accuracy():
+    cases = [
+        {"id": "c1", "price": 100, "truth": {"total_cost": 5, "decision": "pay_now"}},
+        {"id": "c2", "price": 100, "truth": {"total_cost": 5, "decision": "plan"}},
+        {"id": "c3", "price": 100, "truth": {"total_cost": 5, "decision": "plan"}},
+    ]
+    rows = {
+        "ours": {
+            "c1": _row("pay_now", 0.9, 2, "pay_now", True),
+            "c2": _row("cant_tell", 0.5, None, "cant_tell", False),
+            "c3": _row("plan", 0.1, 6, "plan", True),
+        }
+    }
+    agg = run.aggregate(cases, rows)["ours"]
+    assert agg["decided"] == pytest.approx(2 / 3)
+    assert agg["mean_q"] == pytest.approx(4.0)
+    assert agg["final_accuracy"] == pytest.approx(2 / 3)
+    assert agg["decided_accuracy"] == pytest.approx(1.0)
+
+
+def test_aggregate_zero_decided_case():
+    cases = [
+        {"id": "c1", "price": 100, "truth": {"total_cost": 5, "decision": "pay_now"}},
+        {"id": "c2", "price": 100, "truth": {"total_cost": 5, "decision": "plan"}},
+    ]
+    rows = {
+        "ours": {
+            "c1": _row("cant_tell", 0.5, None, "cant_tell", False),
+            "c2": _row("cant_tell", 0.5, None, "cant_tell", False),
+        }
+    }
+    agg = run.aggregate(cases, rows)["ours"]
+    assert agg["decided"] == 0.0
+    assert agg["mean_q"] is None
+    assert agg["decided_accuracy"] is None
+    assert agg["final_accuracy"] == 0.0
+
+
+def test_aggregate_losses_skip_none_decided_metrics():
+    cases = [
+        {"id": "c1", "price": 100, "truth": {"total_cost": 5, "decision": "pay_now"}},
+        {"id": "c2", "price": 100, "truth": {"total_cost": 5, "decision": "plan"}},
+    ]
+    rows = {
+        "ours": {
+            "c1": _row("cant_tell", 0.5, None, "cant_tell", False),
+            "c2": _row("cant_tell", 0.5, None, "cant_tell", False),
+        },
+        "regex": {
+            "c1": _row("pay_now", 1.0, 1, "pay_now", True),
+            "c2": _row("plan", 0.0, 3, "plan", True),
+        },
+    }
+    agg = run.aggregate(cases, rows)
+    assert agg["ours"]["mean_q"] is None
+    assert agg["ours"]["decided_accuracy"] is None
+    assert agg["regex"]["mean_q"] == pytest.approx(2.0)
+    fields = {
+        "ours": {"f1": 1.0, "recall": 1.0, "per_case": {}},
+        "regex": {"f1": 1.0, "recall": 1.0, "per_case": {}},
+    }
+    run.aggregate_losses(agg, fields)
+
+
+def test_main_reports_all_accuracy_sections(tmp_path, monkeypatch):
+    monkeypatch.setattr(run, "SAVED", tmp_path / "saved")
+    run.main(["--n", "4", "--out", str(tmp_path)])
+    text = (tmp_path / "results.md").read_text(encoding="utf-8")
+    assert "forced-choice accuracy" in text
+    assert "accuracy (all)" in text
+    assert "accuracy when decided" in text

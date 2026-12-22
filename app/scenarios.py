@@ -5,7 +5,7 @@ from app import assumptions, engine
 
 WEIGHTING = "Every combination of evenly spaced values is weighted equally. These shares are not probabilities."
 ORDER = {
-    "IN": ("fee", "bank_rate", "cash_discount", "alt_choice"),
+    "IN": ("fee", "bank_rate", "monthly_payment", "cash_discount", "alt_choice"),
     "US": ("interest_type", "apr", "fee", "monthly_payment", "cash_discount", "alt_choice"),
 }
 ALTS = ("savings", "borrow", "card")
@@ -49,7 +49,6 @@ def _assumed_values(name, entry, default_low, price, months, points):
         low = low * price
         high = None if high is None else high * price
     if name == "monthly_payment":
-        # the half-payment cap belongs to the shipped default only; an edited low is used as entered
         edited = entry["low"] != default_low
         if not edited:
             low = min(low, 0.5 * price / months, math.inf if high is None else high)
@@ -57,9 +56,18 @@ def _assumed_values(name, entry, default_low, price, months, points):
     return _spread(low, high, points)
 
 
-def _flows(market, price, months, values):
+def _flows(market, price, months, values, fixed_payment=False):
     fee = values["fee"]
     if market == "IN":
+        if fixed_payment:
+            monthly = values["monthly_payment"]
+            outflows = [monthly] * months
+            outflows[0] += fee * (1 + engine.GST)
+            rows = [{"month": m + 1, "balance_start": max(price - monthly * m, 0.0),
+                     "interest_accrued": 0.0, "payment": monthly,
+                     "balance_end": max(price - monthly * (m + 1), 0.0)}
+                    for m in range(months)]
+            return outflows, rows
         plan = engine.india_schedule(price, months, fee, values["bank_rate"])
         return plan["outflows"], plan["rows"]
     if values["interest_type"] == "deferred":
@@ -76,7 +84,7 @@ def _flows(market, price, months, values):
 
 
 def _share(rows):
-    return sum(r["advantage"] > 0 for r in rows) / len(rows)
+    return sum(r["advantage"] > TOLERANCE for r in rows) / len(rows)
 
 
 def _error(rows):
@@ -94,7 +102,6 @@ def _verdict(advantages):
     plan = any(a < -TOLERANCE for a in advantages)
     if pay_now and plan:
         return "cant_tell"
-    # ties count for neither side: "plan" means never dearer and sometimes cheaper
     return "pay_now" if pay_now else "plan" if plan else "same"
 
 
@@ -144,10 +151,25 @@ def evaluate(offer, known=None, overrides=None, points=5):
             if source.get(name) is not None:
                 given[name] = _term_value(name, source[name], price)
 
+    warnings = []
     grid, unknowns, used = {}, [], []
     waived = given.get("interest_type") == "waived"
+    monthly = given.get("monthly_payment")
+    fixed_payment = market == "IN" and monthly is not None and monthly * months > price + months
+    underpaid = waived and monthly is not None and monthly * months < price - 0.01 * months
+    if fixed_payment:
+        warnings.append("GST on the interest embedded in the fixed monthly payments is not included in these figures.")
+    if underpaid:
+        warnings.append(
+            f"Stated monthly_payment of {monthly} over {months} months totals {monthly * months:.2f}, "
+            f"below the price of {price:.2f}; the payments do not clear the balance, so the verdict is cant_tell."
+        )
     for name in order[:-1]:
         if waived and name in ("apr", "monthly_payment"):
+            continue
+        if market == "IN" and name == "monthly_payment" and not fixed_payment:
+            continue
+        if fixed_payment and name == "bank_rate":
             continue
         if name in given:
             grid[name] = [given[name]]
@@ -170,7 +192,6 @@ def evaluate(offer, known=None, overrides=None, points=5):
     else:
         choices = [choice] if choice is not None else list(ALTS)
         ranges = {c: (entries[f"alt_{c}"]["low"], entries[f"alt_{c}"]["high"]) for c in choices}
-        # same number of rates for every choice, so no choice gets extra weight
         count = 1 if all(low == high for low, high in ranges.values()) else RATE_POINTS
         rates = {c: _spread(low, high, count) if low != high else [float(low)] * count
                  for c, (low, high) in ranges.items()}
@@ -189,7 +210,7 @@ def evaluate(offer, known=None, overrides=None, points=5):
         if key[0] == "waived":
             key = key[:2]
         if key not in flows_cache:
-            flows_cache[key] = _flows(market, price, months, inputs)
+            flows_cache[key] = _flows(market, price, months, inputs, fixed_payment)
         outflows, rows = flows_cache[key]
         discount = inputs["cash_discount"]
         if (key, rate) not in pv_cache:
@@ -201,15 +222,9 @@ def evaluate(offer, known=None, overrides=None, points=5):
                 apr_cache[key, discount] = engine.nominal_apr(price, outflows, discount)
             apr = apr_cache[key, discount]
         scenarios.append({
-            "inputs": inputs,
-            "alt_rate": rate,
-            "outflows": outflows,
-            "rows": rows,
-            "advantage": pv_cache[key, rate] - (price - discount),
-            "charges": charges,
-            "discount": discount,
-            "total_cost": charges + discount,
-            "apr": apr,
+            "inputs": inputs, "alt_rate": rate, "outflows": outflows, "rows": rows,
+            "advantage": pv_cache[key, rate] - (price - discount), "charges": charges,
+            "discount": discount, "total_cost": charges + discount, "apr": apr,
             "break_even": price - pv_cache[key, rate],
         })
 
@@ -219,27 +234,19 @@ def evaluate(offer, known=None, overrides=None, points=5):
 
     advantages = [s["advantage"] for s in scenarios]
     verdict = _verdict(advantages)
-    result = {
-        "verdict": verdict,
-        "share_pay_now": sum(a > TOLERANCE for a in advantages) / len(advantages),
-    }
+    if underpaid:
+        verdict = "cant_tell"
+    result = {"verdict": verdict, "share_pay_now": sum(a > TOLERANCE for a in advantages) / len(advantages)}
     for label, field in (("advantage", "advantage"), ("charges", "charges"), ("discount", "discount"),
                          ("cost", "total_cost"), ("apr", "apr"), ("break_even", "break_even")):
         result[f"{label}_min"], result[f"{label}_max"] = span(field)
-
     ranked = sorted(scenarios, key=lambda s: s["total_cost"])
     examples = {}
     for label, s in (("low", ranked[0]), ("mid", ranked[len(ranked) // 2]), ("high", ranked[-1])):
         examples[label] = {"outflows": list(s["outflows"]), "rows": [dict(r) for r in s["rows"]],
                            "inputs": {**s["inputs"], "alt_rate": s["alt_rate"]},
                            "total_cost": s["total_cost"], "advantage": s["advantage"]}
-
-    result.update({
-        "question": _pick(scenarios, grid, unknowns, verdict),
-        "unknowns": unknowns,
-        "assumptions_used": {name: entries[name] for name in used},
-        "weighting": WEIGHTING,
-        "n_scenarios": len(scenarios),
-        "example_flows": examples,
-    })
+    result.update({"question": _pick(scenarios, grid, unknowns, verdict), "unknowns": unknowns,
+                   "assumptions_used": {name: entries[name] for name in used}, "weighting": WEIGHTING,
+                   "n_scenarios": len(scenarios), "example_flows": examples, "warnings": warnings})
     return result

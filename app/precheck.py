@@ -167,8 +167,10 @@ def _effect(market, term, values):
         "interest_type": "Depending on the interest type, back-dated interest could add",
         "monthly_payment": "Depending on the payment, back-dated interest could add",
     }[term]
+    non_alt = [name for name in result["assumptions_used"] if not name.startswith("alt_")]
+    scope = "this term only" if len(non_alt) <= 1 else "with other unstated terms"
     return {"low": low, "high": high,
-            "text": f"{what} {symbol}{low:,.2f} to {symbol}{high:,.2f} (assumed range, this term only).",
+            "text": f"{what} {symbol}{low:,.2f} to {symbol}{high:,.2f} (assumed range, {scope}).",
             "detail": _detail(market, term, offer, result)}
 
 

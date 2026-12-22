@@ -169,9 +169,23 @@ def us_deferred(price, months, apr, monthly_payment):
             "balance_end": balance,
         })
 
+    note = None
     back_interest = accrued if balance > 0 else 0.0
     outflows = [row["payment"] for row in rows]
-    outflows[-1] += balance + back_interest
+    if 0 < balance <= 0.01 * months:
+        # A tiny rounding shortfall left after the last payment (e.g. from a
+        # rounded monthly payment) is absorbed by the final instalment instead
+        # of triggering a back-interest charge.
+        shortfall = balance
+        outflows[-1] += shortfall
+        back_interest = 0.0
+        balance = 0.0
+        note = (
+            f"Small rounding shortfall of {shortfall:.2f} after the last payment "
+            "was cleared by the final instalment; back interest waived."
+        )
+    else:
+        outflows[-1] += balance + back_interest
     return {
         "rows": rows,
         "remaining_balance": balance,
@@ -180,4 +194,5 @@ def us_deferred(price, months, apr, monthly_payment):
         "outflows": outflows,
         "total_paid": sum(outflows),
         "charges": back_interest,
+        "note": note,
     }

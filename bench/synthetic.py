@@ -1,7 +1,7 @@
 """Seeded, clearly synthetic offers. Not real ads and not evidence of real-world accuracy."""
 import random
 
-from app import engine
+from app import assumptions, engine
 
 SEED = 20261222
 OUTSIDE = 0.12
@@ -77,40 +77,57 @@ def render(r, market, price, months, t, shown):
     return " ".join(head + parts + [r.choice(["", "T&C apply.", "Offer ends soon.", "Subject to approval."])]).strip()
 
 
+def _outside_terms(market, price, months, t):
+    """Hidden term names whose true values fall outside the app's assumption ranges."""
+    merged = assumptions.merged(market)
+    out = []
+    for name in ["fee", "bank_rate", "apr", "monthly_payment", "cash_discount"]:
+        if name not in t or name not in merged:
+            continue
+        entry = merged[name]
+        low, high = entry["low"], entry["high"]
+        if name == "monthly_payment":
+            low, high = min(low * price, 0.5 * price / months), price / months
+        elif entry.get("type") == "fraction_of_price" or name == "cash_discount":
+            low, high = low * price, high * price
+        if not low <= t[name] <= high:
+            out.append(name)
+    alt = merged.get(f"alt_{t['alt_choice']}")
+    if alt is not None and not alt["low"] <= t["alt_rate"] <= alt["high"]:
+        out.append("alt_rate")
+    return out
+
+
 def case(r, index):
     market = "IN" if index % 2 == 0 else "US"
     months = r.choice([3, 6, 9, 12] if market == "IN" else [6, 12, 18, 24])
     price = float(r.randrange(8000, 150001, 500) if market == "IN" else r.randrange(300, 4001, 50))
-    out = []
 
-    def pick(name, inside, outside, digits):
-        x, is_out = _draw(r, inside, outside)
-        if is_out:
-            out.append(name)
+    def pick(inside, outside, digits):
+        x, _ = _draw(r, inside, outside)
         return round(x, digits)
 
     if market == "IN":
-        t = {"fee": pick("fee", (0, 999), [(1100, 2500)], 0),
-             "bank_rate": pick("bank_rate", (0.13, 0.18), [(0.09, 0.125), (0.19, 0.28)], 4),
-             "cash_discount": round(price * pick("cash_discount", (0, 0.10), [(0.11, 0.18)], 4))}
+        t = {"fee": pick((0, 999), [(1100, 2500)], 0),
+             "bank_rate": pick((0.13, 0.18), [(0.09, 0.125), (0.19, 0.28)], 4),
+             "cash_discount": round(price * pick((0, 0.10), [(0.11, 0.18)], 4))}
         disclose = {"fee": 0.4, "bank_rate": 0.3, "cash_discount": 0.15}
     else:
         monthly = price / months
-        fraction, low_payer = _draw(r, (min(0.03, 1 / months), 1 / months), [(0.01, 0.025)])
-        if low_payer:
-            out.append("monthly_payment")
+        fraction, _ = _draw(r, (min(0.03, 1 / months), 1 / months), [(0.01, 0.025)])
         t = {"interest_type": "deferred" if r.random() < 0.6 else "waived",
-             "apr": pick("apr", (0.20, 0.36), [(0.10, 0.19), (0.37, 0.45)], 4),
-             "fee": float(pick("fee", (0, 0), [(25, 99)], 0)),
+             "apr": pick((0.20, 0.36), [(0.10, 0.19), (0.37, 0.45)], 4),
+             "fee": float(pick((0, 0), [(25, 99)], 0)),
              "monthly_payment": round(min(price * fraction, monthly), 2),
-             "cash_discount": float(round(price * pick("cash_discount", (0, 0.05), [(0.07, 0.12)], 4)))}
+             "cash_discount": float(round(price * pick((0, 0.05), [(0.07, 0.12)], 4)))}
         disclose = {"interest_type": 0.6, "apr": 0.55, "fee": 0.25, "monthly_payment": 0.35, "cash_discount": 0.15}
     choice = r.choice(["savings", "borrow", "card"])
     inside, outside = {"savings": ((0.03 if market == "IN" else 0, 0.07 if market == "IN" else 0.045), [(0.08, 0.10)]),
                        "borrow": ((0.11, 0.24) if market == "IN" else (0.08, 0.36), [(0.38, 0.45)]),
                        "card": ((0.30, 0.45) if market == "IN" else (0.20, 0.30), [(0.47, 0.55)])}[choice]
     t["alt_choice"] = choice
-    t["alt_rate"] = pick("alt_rate", inside, outside, 4)
+    t["alt_rate"] = pick(inside, outside, 4)
+    out = _outside_terms(market, price, months, t)
     shown = {name for name, p in disclose.items() if r.random() < p}
     ad = render(r, market, price, months, t, shown)
 

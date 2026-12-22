@@ -166,3 +166,68 @@ def test_notice_when_there_is_no_offer(monkeypatch):
 
 def test_no_notice_for_an_offer(model):
     assert "notice" not in client.post("/api/extract", files={"text": (None, AD)}).json()
+
+
+def test_evaluate_months_boundary():
+    """`months` must be <= 120: 121 is rejected with 422, 120 succeeds."""
+    over_limit = client.post(
+        "/api/evaluate",
+        json={"market": "US", "price": 100, "months": 121},
+    )
+    assert over_limit.status_code == 422
+
+    at_limit = client.post(
+        "/api/evaluate",
+        json={"market": "US", "price": 100, "months": 120},
+    )
+    assert at_limit.status_code == 200
+
+
+def test_extract_rejects_oversized_body():
+    """Bodies larger than MAX_BODY are rejected with 413 before parsing."""
+    response = client.post(
+        "/api/extract",
+        content=b"0" * (main.MAX_BODY + 1),
+        headers={"Content-Type": "multipart/form-data; boundary=--unsaid"},
+    )
+    assert response.status_code == 413
+    assert "upload is larger than 5 MB" in response.json()["detail"]
+
+
+def test_extract_accepts_jpeg_and_webp(model):
+    """Both JPEG and WebP headers pass _image_type and return 200."""
+    jpeg = b"\xff\xd8\xff\xe0" + b"0" * 32
+    webp = b"RIFF\x00\x00\x00\x00WEBP" + b"0" * 32
+
+    jpeg_response = client.post(
+        "/api/extract",
+        files={"file": ("ad.jpg", jpeg, "image/jpeg")},
+        data={"ad": AD},
+    )
+    assert jpeg_response.status_code == 200
+
+    webp_response = client.post(
+        "/api/extract",
+        files={"file": ("ad.webp", webp, "image/webp")},
+        data={"ad": AD},
+    )
+    assert webp_response.status_code == 200
+
+
+def test_extract_large_upload_stays_in_memory(model, monkeypatch):
+    """A >1 MB PNG must stay in the spooled buffer, never roll over to disk."""
+    # Guard the parser config that keeps uploads (up to MAX_BODY) in memory.
+    assert main.MultiPartParser.spool_max_size >= main.MAX_BODY
+    # Any attempt to spill the buffer to disk fails the test immediately.
+    monkeypatch.setattr(
+        "tempfile.SpooledTemporaryFile.rollover",
+        lambda *a, **k: pytest.fail("spooled to disk"),
+    )
+
+    big_png = PNG + b"0" * (2 * 1024 * 1024)
+    response = client.post(
+        "/api/extract",
+        files={"file": ("ad.png", big_png, "image/png")},
+        data={"ad": AD},
+    )
+    assert response.status_code == 200
