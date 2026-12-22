@@ -1,5 +1,4 @@
 import json
-import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -116,6 +115,8 @@ def _run_extract(**kwargs):
     try:
         return extract(**kwargs)
     except vision.NoKey:
+        if kwargs.get("text") is not None:
+            return {**regex_reader.extract(kwargs["text"]), "notice": KEYLESS_NOTICE}
         raise HTTPException(503, "Reading your own offer needs a GEMINI_API_KEY. "
                                  "The sample offers work without one.") from None
     except vision.Busy as exc:
@@ -163,9 +164,6 @@ async def api_extract(request: Request):
         raise HTTPException(400, "send either text or one image file")
     if has_text:
         text = _check_text(text)
-        if not os.environ.get("GEMINI_API_KEY"):
-            result = regex_reader.extract(text)
-            return _with_notice({**result, "ad_text": text, "notice": KEYLESS_NOTICE})
         result = await run_in_threadpool(_run_extract, text=text)
         return _with_notice({**result, "ad_text": text})
     data = await upload.read()
@@ -217,6 +215,6 @@ def api_precheck(body: Precheck):
         data = _sample(body.sample_id)
         return build_report({"market": data["market"], "fields": data["fields"]}, data["ad_text"])
     text = _check_text(body.text)
-    if not os.environ.get("GEMINI_API_KEY"):
-        return {**build_report(regex_reader.extract(text), text), "notice": KEYLESS_NOTICE}
-    return build_report(_run_extract(text=text), text)
+    result = _run_extract(text=text)
+    report = build_report(result, text)
+    return {**report, "notice": result["notice"]} if "notice" in result else report
