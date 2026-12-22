@@ -19,14 +19,14 @@
 - **Scenario grid.** `app/scenarios.py` enumerates evenly spaced values for each unknown term, using the ranges in `data/assumptions.v1.json`, and weights every combination equally. The output is labelled as weighting, not probability.
 - **Validation.** Model output is checked against a schema, snippets must appear in the pasted text, out-of-range values are dropped, and a discount at or above the price is marked ambiguous.
 - **Web layer.** FastAPI in `app/main.py`, with plain HTML, CSS, JavaScript and inline SVG in `static/`. No frontend framework and no database.
-- **Tests.** pytest suites in `tests/` cover the engine, scenarios, extraction, API and benchmark code. Test result: `266 passed` (from `python -m pytest -q`).
+- **Tests.** pytest suites in `tests/` cover the engine, scenarios, extraction, API and benchmark code. Test result: `268 passed` (from `python -m pytest -q`).
 - **Benchmark harness.** `bench/` compares the extractor, a regex parser and simple baselines on a synthetic set, and saves direct model replies under `bench/saved/direct`.
 
 ## Challenges
 
 - **Keeping the model out of the maths.** The extractor could easily return a number that looks like a cost. The schema and validation layer only accept terms, and the engine computes everything.
 - **Unstated terms.** Treating a missing fee or rate as zero would make most offers look cheaper than they are. Every missing term is shown as missing, and its effect is a range from assumptions.
-- **Honest ranges.** Each assumed range in `data/assumptions.v1.json` shows its status and source. Of the 13 ranges, 5 are `sourced`, 6 `partly sourced` and 2 `unverified` (India cash discount and US monthly payment). Ranges still do not cover everything: some lenders charge an uncapped percentage fee, and each source describes only one lender or program.
+- **Honest ranges.** Each assumed range in `data/assumptions.v1.json` shows its status and source. Of the 13 ranges, 5 are `sourced`, 6 `partly sourced` and 2 `unverified` (India cash discount and US monthly payment). Ranges still do not cover everything: some lenders charge an uncapped percentage fee, and most sources describe only one lender or program.
 - **Engine simplifications.** Deferred interest is modelled without daily compounding, so its computed cost is likely low, and the 18% GST on interest may not apply to non-card EMIs; that is unverified.
 - **Measuring extraction without real offers.** The real-offer benchmark sets are empty templates. Collecting them is a manual step described in `bench/offers/COLLECTING.md`.
 
@@ -58,11 +58,11 @@
 **The trade-off.** With no answers the app usually says "can't tell", so it is rarely correct by this count, but in this run it gave no wrong verdict. Guessing the missing values decides far more often and is also wrong more often.
 
 **Where baselines beat us.**
-- Midpoint fill, `missing=0` and the model asked directly have higher decision accuracy than we do with 0 questions, because they always guess.
+- Midpoint fill, `missing=0` and the model asked directly have higher decision accuracy than we do with 0 questions, because they usually give a definite answer.
 - After one question, asking only the cash price gives higher range coverage than our first question (100.0% vs 93.8%).
 - The regex parser has higher missing-term recall than our model extractor (100.0% vs 98.2%).
 
-The 200-case runs with regex extraction are in `bench/results/results.md` and `bench/results/seed_20261301/results.md`. On the first of these, our accuracy when decided was 96.2%, so a definite verdict can be wrong when a true value lies outside the assumed range.
+The 200-case runs with regex extraction are in `bench/results/results.md` and `bench/results/seed_20261301/results.md`. On the first of these, our accuracy when decided was 96.3%, so a definite verdict can be wrong when a true value lies outside the assumed range.
 
 **Not measured:** extraction or decisions on real offers. The development set has 0 of 25 slots filled and the held-out set has not been read. The model extractor and the model asked directly were not run on the 200-case sets.
 

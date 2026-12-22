@@ -15,7 +15,7 @@ function h(tag, props, ...kids) {
 }
 
 const FIELDS = {
-  IN: ['price', 'months', 'fee', 'bank_rate', 'cash_discount'],
+  IN: ['price', 'months', 'fee', 'bank_rate', 'monthly_payment', 'cash_discount'],
   US: ['price', 'months', 'interest_type', 'apr', 'monthly_payment', 'fee', 'cash_discount'],
 };
 const LABELS = {
@@ -383,7 +383,7 @@ function headline(r) {
 function renderBreakEven(r) {
   const box = $('breakeven');
   box.textContent = '';
-  if (r.verdict !== 'cant_tell' || !num(r.break_even_min) || !num(r.break_even_max)) return;
+  if (r.verdict !== 'cant_tell' || !num(r.break_even_min) || !num(r.break_even_max) || r.discount_min === r.discount_max) return;
   const lo = r.break_even_min, hi = r.break_even_max;
   const b = (v, label, which) => numButton(money(v), label, which);
   let text;
@@ -473,7 +473,7 @@ function renderQuestion(r) {
   if (!q) {
     let text;
     if (skipped.length) text = 'No more questions. The range stays as wide as what you don’t know: ' + skipped.map(t => LABELS[t] || t).join(', ') + '.';
-    else if (r.verdict === 'cant_tell' && !(r.unknowns || []).length) text = 'Every blank is filled, but the rate on your money is still a range, and the answer changes within it.';
+    else if (r.verdict === 'cant_tell' && !(r.unknowns || []).length) text = 'Every blank is filled, but the rate on your money is still a range, and the answer changes within it. Set low and high to your own rate under Assumed ranges below.';
     else if ((r.unknowns || []).length) text = 'No question left that would change the picture much.';
     else text = 'Every blank is filled.';
     box.append(h('h3', { id: 'q-title', tabindex: '-1' }, r.verdict === 'cant_tell' ? 'Can’t tell yet' : 'No more questions'), h('p', {}, text));

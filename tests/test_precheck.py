@@ -111,3 +111,9 @@ def test_references_only_for_india():
 def test_unknown_market_rejected():
     with pytest.raises(ValueError):
         build_report({"market": "UK", "fields": {}}, "")
+
+
+def test_no_zero_to_zero_back_interest_wording():
+    stated = {"price": 1200, "months": 12, "monthly_payment": 100, "interest_type": "deferred"}
+    report = build_report(extraction("US", **stated), "")
+    assert all("$0 to $0" not in item["effect"]["text"] for item in report["missing"])

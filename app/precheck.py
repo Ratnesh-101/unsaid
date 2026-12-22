@@ -163,6 +163,8 @@ def _effect(market, term, values):
         "interest_type": "Depending on the interest type, back-dated interest could add",
         "monthly_payment": "Depending on the payment, back-dated interest could add",
     }[term]
+    if high < 0.005:
+        return _none("No back-dated interest under the stated terms, if every payment is made on time.") if term != "fee" and term != "cash_discount" else _none("No cost effect under the stated terms.")
     non_alt = [name for name in result["assumptions_used"] if not name.startswith("alt_")]
     scope = "this term only" if len(non_alt) <= 1 else "with other unstated terms"
     return {"low": low, "high": high,

@@ -219,3 +219,8 @@ def test_long_us_plan_can_still_charge_deferred_interest():
              "terms": {"interest_type": "deferred", "apr": 0.2999, "fee": 0, "cash_discount": 0}}
     result = scenarios.evaluate(offer)
     assert result["charges_max"] > 0
+
+
+def test_short_indian_instalment_is_flagged_not_silently_ignored():
+    r = scenarios.evaluate(offer(IN, monthly_payment=9000))
+    assert any("does not add up" in w for w in r["warnings"])

@@ -164,6 +164,8 @@ def evaluate(offer, known=None, overrides=None, points=5):
             f"Stated monthly_payment of {monthly} over {months} months totals {monthly * months:.2f}, "
             f"below the price of {price:.2f}; the payments do not clear the balance, so the verdict is cant_tell."
         )
+    if market == "IN" and monthly is not None and monthly * months < price - months:
+        warnings.append("The stated monthly payment does not add up to the price; it was not used.")
     for name in order[:-1]:
         if waived and name in ("apr", "monthly_payment"):
             continue

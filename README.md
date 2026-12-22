@@ -35,7 +35,7 @@ python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt && 
 
 Then open <http://127.0.0.1:8000>. The Windows line was tested on a copy of the project on Windows 11 with Python 3.13. The macOS / Linux line has not been tested.
 
-Tests (`266 passed`):
+Tests (`268 passed`):
 
 ```powershell
 .venv\Scripts\python -m pytest -q
@@ -109,18 +109,18 @@ Privacy: when you use your own offer, its text or image is sent to Google's Gemi
 
 ### Assumption ranges
 
-The ranges in [`data/assumptions.v1.json`](data/assumptions.v1.json) carry a status, source link, access date and note. Of the 13 ranges, 5 are `sourced`, 6 `partly sourced` and 2 `unverified` (India cash discount and US monthly payment). Ranges still do not cover everything: some lenders charge an uncapped percentage fee, and each source describes only one lender or program. The ranges were widened on 23 December 2026 to match those sources. They are assumptions, not probabilities, and you can edit them in the app.
+The ranges in [`data/assumptions.v1.json`](data/assumptions.v1.json) carry a status, source link, access date and note. Of the 13 ranges, 5 are `sourced`, 6 `partly sourced` and 2 `unverified` (India cash discount and US monthly payment). Ranges still do not cover everything: some lenders charge an uncapped percentage fee, and most sources describe only one lender or program. The ranges were widened on 23 December 2026 to match those sources. They are assumptions, not probabilities, and you can edit them in the app.
 
 | Term | India | US |
 |---|---|---|
-| Fee | ₹0 to ₹999 | $0 to $50 |
-| Bank rate behind the EMI, per year | 13% to 18% | not used |
+| Fee | ₹0 to ₹2,000 | $0 to $150 |
+| Bank rate behind the EMI, per year | 9.75% to 25% | not used |
 | APR behind the promotion | not used | 20% to 36% |
-| Monthly payment | not used | 3% of price up to the payment that clears the balance in time |
+| Monthly payment | the stated instalment, if any | 1% of price up to the payment that clears the balance in time |
 | Discount given up | 0% to 10% of price | 0% to 5% of price |
 | Return on savings, per year | 3% to 7% | 0% to 4.5% |
-| Cost of borrowing, per year | 11% to 24% | 8% to 36% |
-| Card balance rate, per year | 30% to 45% | 20% to 30% |
+| Cost of borrowing, per year | 8.75% to 24% | 8% to 36% |
+| Card balance rate, per year | 15% to 45% | 20% to 36% |
 
 The India calculation also applies 18% GST to interest and to the processing fee. This is a constant in `app/engine.py`; verify it for your case. Whether the 18% GST on interest applies to non-card EMIs is unverified.
 
@@ -317,7 +317,7 @@ Our ranges by whether the case has an out-of-range true value:
 
 #### Notes on the columns
 
-Cost error and range width are fractions of the price. Decision accuracy counts "can't tell" as not correct; "wrong" is a definite verdict that is false. Forced-choice accuracy is the grid majority: when the engine says "can't tell", it forces a decision from the simulated buyers' pay-now share. Only methods that run the grid have a forced-choice figure and a range (`ours`, `always ask cash price`, `random question order`); `missing=0`, `midpoint fill` and `model asked directly` answer from a point estimate, so their cells are "-". Our 0-question decision accuracy is low because with no questions we answer "can't tell" rather than guess; `missing=0` and `midpoint fill` always guess a definite verdict, so they are correct more often but also wrong far more often (43.5% and 28.5% wrong in the seed-20261222 200-case run, 54.2% and 18.8% in the 48-case run, 47.0% and 37.5% in the seed-20261301 run). When a decision must be made, compare the forced-choice column instead.
+Cost error and range width are fractions of the price. Decision accuracy counts "can't tell" as not correct; "wrong" is a definite verdict that is false. Forced-choice accuracy is the grid majority: when the engine says "can't tell", it forces a decision from the simulated buyers' pay-now share. Only methods that run the grid have a forced-choice figure and a range (`ours`, `always ask cash price`, `random question order`); `missing=0`, `midpoint fill` and `model asked directly` answer from a point estimate, so their cells are "-". Our 0-question decision accuracy is low because with no questions we answer "can't tell" rather than guess; `missing=0` and `midpoint fill` usually give a definite verdict, so they are correct more often but also wrong far more often (43.0% and 31.5% wrong in the seed-20261222 200-case run, 56.2% and 18.8% in the 48-case run, 46.5% and 35.0% in the seed-20261301 run). When a decision must be made, compare the forced-choice column instead.
 
 Where a baseline beats us (averages), seed-20261222 200-case run:
 
