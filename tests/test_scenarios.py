@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from app import assumptions, scenarios
+from app import assumptions, engine, scenarios
 
 IN = {"market": "IN", "price": 60000, "months": 6, "terms": {}}
 US = {"market": "US", "price": 1200, "months": 12, "terms": {}}
@@ -26,8 +26,8 @@ def test_merged_marks_only_edited_entries():
     entries = assumptions.merged("IN", {"fee": {"low": 10, "high": 20}})
     assert (entries["fee"]["low"], entries["fee"]["high"]) == (10, 20)
     assert entries["fee"]["status"] == "edited by you"
-    assert entries["bank_rate"]["status"] == "partly sourced"
-    assert assumptions.merged("IN")["fee"]["high"] == 999
+    assert entries["bank_rate"]["status"] == "sourced"
+    assert assumptions.merged("IN")["fee"]["high"] == 2000
 
 
 @pytest.mark.parametrize("overrides", [
@@ -82,8 +82,9 @@ def test_nothing_known():
     assert 0 < r["share_pay_now"] < 1
     assert r["question"]["term"] in r["unknowns"]
     assert r["discount_max"] == pytest.approx(6000)
-    assert r["charges_min"] == pytest.approx(398, abs=1)
-    assert r["charges_max"] == pytest.approx(1724, abs=1)
+    bounds = [sum(engine.india_schedule(60000, 6, fee, rate)["outflows"]) - 60000
+              for fee, rate in ((0, 0.0975), (2000, 0.25))]
+    assert [r["charges_min"], r["charges_max"]] == pytest.approx(bounds)
     assert r["example_flows"]["low"]["total_cost"] == r["cost_min"]
     assert r["example_flows"]["high"]["total_cost"] == r["cost_max"]
     json.dumps(r, allow_nan=False)
@@ -112,7 +113,7 @@ def test_known_alt_choice_covers_its_whole_range():
     r = scenarios.evaluate(base, {"alt_choice": "card"})
     assert r["n_scenarios"] == 3
     assert r["unknowns"] == []
-    ends = [scenarios.evaluate(base, {"alt_rate": rate})["break_even_min"] for rate in (0.3, 0.45)]
+    ends = [scenarios.evaluate(base, {"alt_rate": rate})["break_even_min"] for rate in (0.15, 0.45)]
     assert [r["break_even_min"], r["break_even_max"]] == pytest.approx(sorted(ends))
 
 
@@ -138,7 +139,7 @@ def test_point_range_keeps_choices_equally_weighted():
 
 def test_unknown_us_fee_is_not_zero():
     r = scenarios.evaluate(offer(US, interest_type="waived", cash_discount=0), {"alt_rate": 0})
-    assert (r["charges_min"], r["charges_max"]) == pytest.approx((0, 50))
+    assert (r["charges_min"], r["charges_max"]) == pytest.approx((0, 150))
     assert r["assumptions_used"]["fee"]["status"] == assumptions.merged("US")["fee"]["status"]
 
 
@@ -158,20 +159,21 @@ def test_edited_payment_low_is_not_capped():
 
 
 def test_default_payment_low_stays_capped():
-    base = {**US, "months": 48}
+    base = {**US, "months": 60}
     r = scenarios.evaluate(offer(base, interest_type="deferred", apr=0.3, fee=0, cash_discount=0), {"alt_rate": 0})
-    assert r["question"]["options"][0] == pytest.approx(0.5 * 1200 / 48)
+    assert r["question"]["options"][0] == pytest.approx(0.5 * 1200 / 60)
 
 
 def test_picker_prefers_decision_over_width():
     base = offer(IN, bank_rate=0.16, cash_discount=1000)
-    r = scenarios.evaluate(base)
+    narrow = {"fee": {"low": 0, "high": 999}, "alt_card": {"low": 0.3, "high": 0.45}}
+    r = scenarios.evaluate(base, overrides=narrow)
     assert r["unknowns"] == ["fee", "alt_choice"]
     assert r["verdict"] == "cant_tell"
     assert r["question"]["term"] == "alt_choice"
     assert r["question"]["width_reduction"] == pytest.approx(0, abs=1e-6)
 
-    fee_only = scenarios.evaluate(base, {"alt_choice": "card"})
+    fee_only = scenarios.evaluate(base, {"alt_choice": "card"}, narrow)
     assert fee_only["verdict"] == "plan"
     assert fee_only["cost_max"] - fee_only["cost_min"] > 1000
 

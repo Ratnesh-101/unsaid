@@ -26,7 +26,7 @@
 
 - **Keeping the model out of the maths.** The extractor could easily return a number that looks like a cost. The schema and validation layer only accept terms, and the engine computes everything.
 - **Unstated terms.** Treating a missing fee or rate as zero would make most offers look cheaper than they are. Every missing term is shown as missing, and its effect is a range from assumptions.
-- **Honest ranges.** Each assumed range in `data/assumptions.v1.json` shows its status and source. Of the 13 ranges, 2 are `sourced`, 9 `partly sourced` and 2 `unverified` (India cash discount and US monthly payment). Several sources go beyond the ranges used here, and the ranges have **not** been widened: India processing fees up to ₹2,000 or an uncapped 2% (range ₹0–999); India EMI bank rates from 9.75% to 25% (range 13–18%); India card EMI rates as low as 15% (card range starts at 30%); US fees up to $150 (range $0–50); US retail card APRs above 30% (card range ends at 30%). Results for offers outside a range can be wrong.
+- **Honest ranges.** Each assumed range in `data/assumptions.v1.json` shows its status and source. Of the 13 ranges, 5 are `sourced`, 6 `partly sourced` and 2 `unverified` (India cash discount and US monthly payment). Ranges still do not cover everything: some lenders charge an uncapped percentage fee, and each source describes only one lender or program.
 - **Engine simplifications.** Deferred interest is modelled without daily compounding, so its computed cost is likely low, and the 18% GST on interest may not apply to non-card EMIs; that is unverified.
 - **Measuring extraction without real offers.** The real-offer benchmark sets are empty templates. Collecting them is a manual step described in `bench/offers/COLLECTING.md`.
 
@@ -40,7 +40,7 @@
 ## What we learned
 
 - The hard part is deciding what to show when a term is absent, not computing the cost once it is known.
-- On the synthetic benchmark, asking only the cash-price question did better than our picker on some one-question measures, and part of that pattern repeats on the fresh seed 20261301. The benchmark writes this down, and we report it rather than hiding it.
+- On the synthetic benchmark, simple baselines beat us on some measures: guessing the missing values gives a definite answer far more often before any question, and asking only the cash-price question gives slightly higher range coverage after one question. We report this rather than hiding it.
 
 ## Benchmark results (synthetic only)
 
@@ -48,18 +48,18 @@
 
 | method | questions | cost error | decision accuracy | forced-choice accuracy | wrong | range coverage | range width |
 |---|---|---|---|---|---|---|---|
-| ours | 0 | 0.0642 | 4.2% | 72.9% | 0.0% | 83.3% | 0.1863 |
-| ours | 1 | 0.0537 | 16.7% | 85.4% | 0.0% | 77.1% | 0.1344 |
+| ours | 0 | 0.0621 | 4.2% | 72.9% | 0.0% | 91.7% | 0.2336 |
+| ours | 1 | 0.0450 | 18.8% | 93.8% | 0.0% | 93.8% | 0.1499 |
 | missing=0 | 0 | 0.1210 | 29.2% | - | 56.2% | - | - |
-| midpoint fill | 0 | 0.0593 | 72.9% | - | 18.8% | - | - |
-| always ask cash price | 1 | 0.0465 | 16.7% | 79.2% | 0.0% | 83.3% | 0.1227 |
+| midpoint fill | 0 | 0.0671 | 72.9% | - | 18.8% | - | - |
+| always ask cash price | 1 | 0.0472 | 16.7% | 70.8% | 0.0% | 100.0% | 0.1700 |
 | model asked directly | 0 | 0.1604 | 37.5% | - | 58.3% | - | - |
 
 **The trade-off.** With no answers the app usually says "can't tell", so it is rarely correct by this count, but in this run it gave no wrong verdict. Guessing the missing values decides far more often and is also wrong more often.
 
 **Where baselines beat us.**
-- Midpoint fill has higher decision accuracy and lower cost error with 0 questions, and `missing=0` and the model asked directly also have higher decision accuracy than we do there.
-- Asking only the cash-price question gives lower cost error, higher range coverage and narrower ranges than our first question. Random question order also beats our first question on cost error and range coverage.
+- Midpoint fill, `missing=0` and the model asked directly have higher decision accuracy than we do with 0 questions, because they always guess.
+- After one question, asking only the cash price gives higher range coverage than our first question (100.0% vs 93.8%).
 - The regex parser has higher missing-term recall than our model extractor (100.0% vs 98.2%).
 
 The 200-case runs with regex extraction are in `bench/results/results.md` and `bench/results/seed_20261301/results.md`. On the first of these, our accuracy when decided was 96.2%, so a definite verdict can be wrong when a true value lies outside the assumed range.
@@ -69,7 +69,7 @@ The 200-case runs with regex extraction are in `bench/results/results.md` and `b
 ## What's next
 
 - Collect real offers into the development set, following `bench/offers/COLLECTING.md`, and measure the model extractor against them.
-- Widen the ranges that their sources contradict, then rerun the benchmark.
+- Source the remaining ranges from more than one lender.
 - Run the held-out set once, after the pipeline is frozen.
 
 ## Built with
@@ -83,5 +83,5 @@ Python 3.13, FastAPI, plain HTML, CSS and JavaScript, inline SVG, pytest, and a 
 - **Who would pay.** Not measured. There are no customers, pilots or interviews.
 - **Market size.** Not measured. No market figures have been researched.
 - **Evidence the check catches real omissions.** Not measured. It has not been tested on real offer copy.
-- **Main risks.** Several assumed ranges are only partly sourced, and some sources go beyond them. The RBI rules apply only to some lenders and products, and whether they apply is for qualified counsel to decide. A business may dislike being told its copy is incomplete.
+- **Main risks.** Several assumed ranges rest on one lender or are only partly sourced. The RBI rules apply only to some lenders and products, and whether they apply is for qualified counsel to decide. A business may dislike being told its copy is incomplete.
 - **Next step.** Test the pre-publish check on real offer copy, with a second reviewer, and record how many unstated terms it finds and whether those findings hold up.

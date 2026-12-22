@@ -22,8 +22,8 @@ def test_india_effects_match_engine():
     terms = by_term(build_report(extraction("IN", price=60000, months=6), "No cost EMI"))
     assert set(terms) == {"fee", "bank_rate", "cash_discount"}
     assert terms["fee"]["effect"]["low"] == pytest.approx(0)
-    assert terms["fee"]["effect"]["high"] == pytest.approx(1.18 * 999)
-    high_rate = engine.india_schedule(60000, 6, 0, 0.18)["charges"]
+    assert terms["fee"]["effect"]["high"] == pytest.approx(1.18 * 2000)
+    high_rate = engine.india_schedule(60000, 6, 0, 0.25)["charges"]
     assert terms["bank_rate"]["effect"]["high"] == pytest.approx(high_rate)
     assert terms["cash_discount"]["effect"]["high"] == pytest.approx(6000)
 
@@ -67,7 +67,7 @@ def test_ambiguous_is_reported_and_not_used():
     data["fields"]["fee"] = {"status": "ambiguous", "value": 50, "snippet": "nominal fee"}
     fee = by_term(build_report(data, ""))["fee"]
     assert fee["status"] == "ambiguous"
-    assert fee["effect"]["high"] == pytest.approx(1.18 * 999)
+    assert fee["effect"]["high"] == pytest.approx(1.18 * 2000)
 
 
 def test_us_deferred_interest_and_assumed_fee():
@@ -75,7 +75,7 @@ def test_us_deferred_interest_and_assumed_fee():
     terms = by_term(build_report(data, ""))
     top = engine.us_deferred(1200, 12, 0.36, 90)["back_interest"]
     assert terms["apr"]["effect"]["high"] == pytest.approx(top)
-    assert terms["fee"]["effect"]["high"] == pytest.approx(50)
+    assert terms["fee"]["effect"]["high"] == pytest.approx(150)
 
 
 def test_us_waived_apr_is_null():

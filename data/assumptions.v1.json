@@ -4,21 +4,21 @@
     "IN": {
       "fee": {
         "low": 0,
-        "high": 999,
+        "high": 2000,
         "unit": "money",
-        "source_url": "https://www.icici.bank.in/content/dam/managed-assets/docs/personal/cards/MITC_cc.pdf",
+        "source_url": "https://www.sbicard.com/sbi-card-en/assets/docs/pdf/tnc/flexipay-emi-low-roi-tnc-15june26to14Jul26.pdf",
         "date": "2026-12-22",
         "status": "sourced",
-        "note": "Processing fee in rupees. ICICI card MITC (updated 3 Jul 2025): Instant EMI \"Rs.199+GST\"; special campaigns up to \"999 or 1% of Loan Amount\". The zero end comes from SBI Card Flexipay terms (15 Jun to 14 Jul 2026), \"Processing Fee will be waived off\" for 24 and 36 month bookings: https://www.sbicard.com/sbi-card-en/assets/docs/pdf/tnc/flexipay-emi-low-roi-tnc-15june26to14Jul26.pdf . The range is narrower than the market: SBI charges 1% up to Rs 2,000, and ICICI EMI on Call up to 2% of the transaction. GST is extra."
+        "note": "Processing fee in rupees, before GST. SBI Card Flexipay terms (15 Jun to 14 Jul 2026): \"1% of the booking amount or Rs 2,000 whichever is less\", waived for 24 and 36 month bookings in the offer period. Other lenders may charge a percentage with no cap (ICICI EMI on Call: up to 2%), which this range does not cover."
       },
       "bank_rate": {
-        "low": 0.13,
-        "high": 0.18,
+        "low": 0.0975,
+        "high": 0.25,
         "unit": "rate",
-        "source_url": "https://www.icici.bank.in/content/dam/managed-assets/docs/personal/cards/MITC_cc.pdf",
+        "source_url": "https://www.sbicard.com/sbi-card-en/assets/docs/pdf/tnc/flexipay-emi-low-roi-tnc-15june26to14Jul26.pdf",
         "date": "2026-12-22",
-        "status": "partly sourced",
-        "note": "Annual EMI rate. ICICI card MITC (updated 3 Jul 2025): \"15.99\" (Instant EMI, EMI on Call), \"15% to 18%\" (POS/ECOM), special campaigns \"14.99% and 20%\". This shows the 18% end, not 13%. The range is narrower than the market: SBI Card Flexipay lists 09.75% to 25.00% from 15 Jun 2026: https://www.sbicard.com/sbi-card-en/assets/docs/pdf/tnc/flexipay-emi-low-roi-tnc-15june26to14Jul26.pdf"
+        "status": "sourced",
+        "note": "Annual EMI rate. SBI Card Flexipay terms: rate bands run from \"09.75%\" to \"25.00%\" p.a. with effect from 15 June 2026 (the headline sentence says 10.00% to 25.00%). One card issuer only."
       },
       "cash_discount": {
         "low": 0,
@@ -39,33 +39,33 @@
         "note": "Return given up by paying from savings. ICICI fixed deposits, w.e.f. 22 December 2026: from \"3.00%\" to \"up to 6.90%\" for general customers (the page's table tops out lower, at 6.55% under Rs 3 crore). This shows 3%, not 7%. Fixed deposits only; savings account rates are not covered."
       },
       "alt_borrow": {
-        "low": 0.11,
+        "low": 0.0875,
         "high": 0.24,
         "unit": "annual_rate",
         "source_url": "https://www.axis.bank.in/loans/personal-loan/interest-rates-charges",
         "date": "2026-12-22",
         "status": "partly sourced",
-        "note": "Cost of borrowing instead. Axis Bank personal loans (page dated Dec 2026): \"from a modest 9.99%p.a. to a maximum of 22% per annum\". This covers 11% but does not reach 24%. The page's rate table shows different figures (down to 8.75%, up to 21.55%), so rates below 11% exist. One lender only; fees not included."
+        "note": "Cost of borrowing instead. Axis Bank personal loans (page dated Dec 2026): rate table from 8.75% up to 21.55%; the text says 9.99% to 22%. This does not reach the 24% high end. One lender only; fees not included."
       },
       "alt_card": {
-        "low": 0.3,
+        "low": 0.15,
         "high": 0.45,
         "unit": "annual_rate",
         "source_url": "https://www.icici.bank.in/content/dam/managed-assets/docs/personal/cards/MITC_cc.pdf",
         "date": "2026-12-22",
-        "status": "partly sourced",
-        "note": "Cost of carrying a card balance. ICICI card MITC (updated 3 Jul 2025): \"3.75% per month i.e., 45% per annum\", which supports 45%. It does not show 30%. The same document says the rate \"can be as low as 1.25% per month (15% per annum)\", below this range. GST not included."
+        "status": "sourced",
+        "note": "Cost of carrying a card balance. ICICI card MITC (updated 3 Jul 2025): \"3.75% per month i.e., 45% per annum\" and \"as low as 1.25% per month (15% per annum)\". One issuer only. GST not included."
       }
     },
     "US": {
       "fee": {
         "low": 0,
-        "high": 50,
+        "high": 150,
         "unit": "money",
         "source_url": "https://www.synchrony.com/docs/husqvarna-financing-terms.pdf",
         "date": "2026-12-22",
-        "status": "partly sourced",
-        "note": "Plan or promo fee. Husqvarna card promotions by Synchrony (1 Sep to 31 Oct 2026): \"A Promo Fee does not apply to this offer\" on a deferred-interest plan, which supports $0. CONTRADICTS the $50 high: the same page says \"A $150 promo fee will be charged\" on equal-payment promotions of 18 months or more. One card program only."
+        "status": "sourced",
+        "note": "Plan or promo fee. Husqvarna card promotions by Synchrony (1 Sep to 31 Oct 2026): \"A Promo Fee does not apply to this offer\" on some plans, and \"A $150 promo fee will be charged\" on equal-payment promotions of 18 months or more. One card program only."
       },
       "apr": {
         "low": 0.2,
@@ -77,13 +77,13 @@
         "note": "APR behind a promotion. CFPB issue spotlight on retail cards: top retailers' private label APRs range from 21.99% to 35.99%, average 32.66% (December 2024). This supports the high end (36% rounded) but not 20%. Covers retail cards generally, not only deferred-interest plans."
       },
       "monthly_payment": {
-        "low": 0.03,
+        "low": 0.01,
         "high": null,
         "unit": "fraction_of_price",
         "source_url": "",
         "date": "2026-12-22",
         "status": "unverified",
-        "note": "Unsourced assumption. From 3% of price (capped at half the payment that clears the balance in the promo period) up to that clearing payment. An edited low is used as entered. The 3% floor may be too high: the Target card agreement (R04.20) sets the minimum at $29 or 1% of the balance plus interest and fees, whichever is greater."
+        "note": "Unsourced assumption. From 1% of price (capped at half the payment that clears the balance in the promo period) up to that clearing payment. The low end follows the Target card agreement (R04.20) minimum of $29 or 1% of the balance plus interest and fees; no page was opened that supports a range."
       },
       "cash_discount": {
         "low": 0,
@@ -114,12 +114,12 @@
       },
       "alt_card": {
         "low": 0.2,
-        "high": 0.3,
+        "high": 0.36,
         "unit": "annual_rate",
         "source_url": "https://www.federalreserve.gov/releases/g19/Current/",
         "date": "2026-12-22",
         "status": "partly sourced",
-        "note": "Cost of carrying a card balance. Federal Reserve G.19 (7 December 2026), Q3 2026: 21.19% all card accounts, 22.36% accounts assessed interest. These averages fall inside the range but do not show 20% or 30%. Retail cards run higher: CFPB reports over 90% had a maximum APR above 30% (June 2024)."
+        "note": "Cost of carrying a card balance. Federal Reserve G.19 (7 December 2026), Q3 2026: 21.19% all accounts, 22.36% accounts assessed interest. CFPB reports private label APRs up to 35.99% (December 2024). Neither shows the 20% low end."
       }
     }
   }
