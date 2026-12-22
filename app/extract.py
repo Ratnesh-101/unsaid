@@ -6,7 +6,7 @@ import secrets
 from app import vision
 
 FIELDS = {
-    "IN": ("price", "months", "fee", "bank_rate", "cash_discount"),
+    "IN": ("price", "months", "fee", "bank_rate", "monthly_payment", "cash_discount"),
     "US": ("price", "months", "apr", "interest_type", "fee", "monthly_payment", "cash_discount"),
 }
 ALL_FIELDS = ("price", "months", "fee", "bank_rate", "apr", "interest_type",
@@ -100,15 +100,15 @@ def _clean_value(name, value):
 MONEY = ("price", "fee", "cash_discount", "monthly_payment")
 RATES = ("apr", "bank_rate")
 SCALES = {"k": 1e3, "thousand": 1e3, "lakh": 1e5, "lac": 1e5, "million": 1e6, "crore": 1e7, "cr": 1e7}
-NUMBER = re.compile(r"(?<![\d.])(\d+(?:,\d+)*(?:\.\d+)?)(?:\s*(lakh|lac|crore|cr|thousand|million|k)s?\b)?", re.I)
+NUMBER = re.compile(r"(?<!\d)(?<!\d\.)(\d+(?:,\d+)*(?:\.\d+)?)(?:\s*(lakh|lac|crore|cr|thousand|million|k)s?\b)?", re.I)
 PERCENT = re.compile(r"\s*(?:%|percent\b|per cent\b)", re.I)
 DURATION = re.compile(r"[\s-]*(?:months?|mos?|years?|yrs?|days?|weeks?)\b", re.I)
 
 ZERO_MONEY = r"(?:[$₹]|\bRs\.?|\bINR)\s*0(?:\.0+)?(?![.,]?\d)(?!\s*(?:down|deposit))"
 NONE_WORD = r"(?:\bno|\bzero|\bnil|\bwithout|\bfree of|(?<![\d.,])0(?![\d.,%]))"
 FEE = r"(?:fees?|charges?)\b"
-FEE_KIND = (r"(?:(?:processing|plan|set-?up|one[- ]time|one[- ]off|extra|additional|hidden|other|"
-            r"documentation|convenience|service|file|bank|emi|interest|or|nor)[\s-]+){0,3}")
+FEE_KIND = (r"(?:(?:processing|plan|set[- ]?up|one[- ]time|one[- ]off|extra|additional|hidden|other|"
+            r"documentation|convenience|service|file|bank|emi|interest(?=[\s-]+(?:or|nor|and)\b)|and|or|nor)[\s-]+){0,3}")
 DISCOUNT_KIND = r"(?:(?:cash|upfront|up-front|instant|extra|additional|further)[\s-]+){0,2}"
 LINK = r"\s*(?:[:=-]|is|are|of)?\s*"
 ZERO_WORDING = {
@@ -122,7 +122,7 @@ ZERO_WORDING = {
 
 # A 0% tied to a period is the promotional rate, not the rate that applies otherwise.
 ZERO_PCT = r"(?<![\d.])0(?:\.0+)?\s*(?:%|percent\b|per cent\b)"
-PERIOD = r"\d+(?:\s*/\s*\d+)*[\s-]*(?:months?|mos?)\b"
+PERIOD = r"(?<!\d)\d{1,3}(?:\s*/\s*\d+)*[\s-]*(?:months?|mos?)\b"
 PROMO = re.compile(
     rf"{ZERO_PCT}[^.\n;]{{0,60}}?(?:{PERIOD}|\bintro|\bpromo)|"
     rf"(?:{PERIOD}|\bintro\w*|\bpromo\w*)[^.\n;]{{0,40}}?{ZERO_PCT}|{ZERO_PCT}\s*(?:APR\s*)?EMI\b", re.I)
@@ -135,6 +135,7 @@ CONDITIONAL_INTEREST = re.compile(
     rf"|{FULL_PAYMENT}[^.\n;]{{0,60}}\bavoid\s+interest\b"
     rf"|\bavoid\s+interest\b[^.\n;]{{0,60}}{FULL_PAYMENT}"
     r"|\bdeferred\s+interest\b"
+    r"|\b(?:billed|charged|added|accrues?)\b[^.\n;]{0,60}\bunless\b[^.\n;]{0,60}\b(?:cleared|paid|repaid)\b"
     r"|\binterest\b[^.\n;]{0,60}\b(?:charged|accrues?)\b[^.\n;]{0,60}"
     r"\bfrom\s+(?:the\s+)?purchase\s+date\b",
     re.I,
@@ -167,6 +168,39 @@ ZERO_PLAN = re.compile(
 )
 
 
+CURRENCY = re.compile(r"(?:[$₹]|\bRs\.?|\bINR)\s*$", re.I)
+BOUND = re.compile(
+    r"\b(?:up\s?to|upto|starting(?:\s+(?:at|from))?|as\s+low\s+as)\s*(?:[$₹]|Rs\.?|INR)?\s*\d"
+    r"|\bfrom\s+(?:(?:[$₹]|Rs\.?|INR)\s*\d|\d{1,3}(?:\.\d+)?\s*(?:%|months?))"
+    r"|(?<![\d.,])\d{1,3}(?:\.\d+)?\s*%?\s*(?:-|–|\bto\b)\s*\d{1,3}(?:\.\d+)?\s*(?:%|months?\b)",
+    re.I)
+MONTHS = re.compile(r"(?<![\d.])(\d{1,3})[\s-]*(months?|mos?|years?|yrs?)\b", re.I)
+
+
+def _has_range_or_bound(snippet):
+    return BOUND.search(snippet) is not None
+
+
+def _durations(snippet):
+    return [int(n) * (12 if unit.lower().startswith("y") else 1) for n, unit in MONTHS.findall(snippet)]
+
+
+def _bare_number(snippet):
+    return [int(snippet)] if re.fullmatch(r"\s*\d{1,3}\s*", snippet) else []
+
+
+def _numbers(snippet):
+    """(money amounts, percentages) written in the snippet."""
+    money, percents = [], []
+    for match in NUMBER.finditer(snippet):
+        number = float(match[1].replace(",", ""))
+        if PERCENT.match(snippet, match.end()):
+            percents.append(number)
+        elif CURRENCY.search(snippet, 0, match.start()) or not DURATION.match(snippet, match.end()):
+            money.append(number * SCALES.get((match[2] or "").lower(), 1))
+    return money, percents
+
+
 def _waived_supported(snippet):
     zero = ZERO_PLAN.search(snippet) is not None
     waived = WAIVED_WORDING.search(snippet) is not None
@@ -182,28 +216,59 @@ def _waived_supported(snippet):
     return explicit or zero
 
 
-def _numbers(snippet):
-    """(money amounts, percentages) written in the snippet."""
-    money, percents = [], []
-    for match in NUMBER.finditer(snippet):
-        number = float(match[1].replace(",", ""))
-        if PERCENT.match(snippet, match.end()):
-            percents.append(number)
-        elif not DURATION.match(snippet, match.end()):
-            money.append(number * SCALES.get((match[2] or "").lower(), 1))
-    return money, percents
+def _deferred_supported(snippet):
+    """Deferred interest claims require explicit deferred/conditional wording."""
+    if CONDITIONAL_INTEREST.search(snippet):
+        return True
+    return re.search(
+        r"\b(?:"
+        r"if\s+not\s+paid\s+in\s+full"
+        r"|retroactive\s+interest"
+        r"|back[-\s]?dated\s+interest"
+        r"|deferred\s+interest"
+        r")\b",
+        snippet,
+        re.I,
+    ) is not None
 
 
-def _supported(name, value, snippet):
+def _supported(name, value, snippet, text=None):
     if name == "interest_type":
-        return value != "waived" or _waived_supported(snippet)
+        if value == "waived":
+            if not _waived_supported(snippet):
+                return False
+            # Cross-check the full text: conditional-interest language is only
+            # acceptable when the text also carries an unconditional waiver.
+            if text is not None and CONDITIONAL_INTEREST.search(text):
+                unconditional = (
+                    UNCONDITIONAL_BALANCE.search(text) is not None
+                    and (WAIVED_WORDING.search(text) is not None
+                         or NEVER_CHARGED.search(text) is not None
+                         or NO_INTEREST_CHARGE.search(text) is not None)
+                )
+                if not unconditional:
+                    return False
+            return True
+        if value == "deferred":
+            if WAIVED_WORDING.search(snippet) or UNCONDITIONAL_BALANCE.search(snippet):
+                return False
+            return _deferred_supported(snippet)
+        return True
+    if name in RATES or name in MONEY or name == "months":
+        if _has_range_or_bound(snippet):
+            return False  # ranges / bounded wording are ambiguous
     money, percents = _numbers(snippet)
     if name in RATES:
         return any(math.isclose(p / 100, value, abs_tol=1e-9) for p in percents)
+    if name == "months":
+        return any(math.isclose(d, value, rel_tol=1e-9, abs_tol=0.5)
+                   for d in _durations(snippet) or _bare_number(snippet))
     if name not in MONEY:
         return True
     if value == 0:
-        patterns = (ZERO_MONEY, *ZERO_WORDING.get(name, ()))
+        patterns = ZERO_WORDING.get(name, ())
+        if name != "fee" or re.search(r"\bfees?\b", snippet, re.I):
+            patterns = (ZERO_MONEY, *patterns)
         return any(re.search(p, snippet, re.I) for p in patterns)
     return any(math.isclose(m, value, rel_tol=1e-9, abs_tol=0.005) for m in money)
 
@@ -236,14 +301,15 @@ def _field(name, raw, text):
         snippet = None
     value = _clean_value(name, raw.get("value"))
     if (raw["status"] == "stated" and snippet is not None and value is not None
-            and _supported(name, value, snippet)):
+            and _supported(name, value, snippet, text)):
         return {"status": "stated", "value": value, "snippet": snippet}
     return {"status": "ambiguous", "value": None, "snippet": snippet}
 
 
 def validate(raw: dict, text: str | None) -> dict:
-    market = raw.get("market")
-    if market not in FIELDS or not isinstance(raw.get("fields"), dict):
+    market = raw.get("market") if isinstance(raw, dict) else None
+    if (not isinstance(raw, dict) or not isinstance(market, str)
+            or market not in FIELDS or not isinstance(raw.get("fields"), dict)):
         raise vision.ModelError("model response does not match the schema")
     fields = {name: _field(name, raw["fields"].get(name), text) for name in FIELDS[market]}
     for name in RATES:

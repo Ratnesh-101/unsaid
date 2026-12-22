@@ -35,7 +35,7 @@ python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt && 
 
 Then open <http://127.0.0.1:8000>. The Windows line was tested on a copy of the project on Windows 11 with Python 3.13. The macOS / Linux line has not been tested.
 
-Tests (`249 passed`):
+Tests (`265 passed`):
 
 ```powershell
 .venv\Scripts\python -m pytest -q
@@ -245,9 +245,11 @@ Our ranges by whether the case has an out-of-range true value:
 
 Extraction:
 
+The extraction rules were adjusted after looking at errors on synthetic cases, including some of these 48, so this score is not an independent test.
+
 | extractor | field F1 | missing-term recall |
 |---|---|---|
-| ours (model) | 0.971 | 98.2% |
+| ours (model) | 0.968 | 98.2% |
 | regex parser | 0.940 | 100.0% |
 | model asked directly | 0.951 | 87.4% |
 
@@ -255,30 +257,30 @@ Estimates and decisions (extraction: model):
 
 | method | questions | cost error | decision accuracy | forced-choice accuracy | wrong | range coverage | range width |
 |---|---|---|---|---|---|---|---|
-| ours | 0 | 0.0619 | 4.2% | 72.9% | 0.0% | 83.3% | 0.1813 |
-| ours | 1 | 0.0515 | 16.7% | 85.4% | 0.0% | 77.1% | 0.1295 |
-| missing=0 | 0 | 0.1162 | 31.2% | - | 54.2% | - | - |
-| midpoint fill | 0 | 0.0587 | 72.9% | - | 18.8% | - | - |
-| always ask cash price | 0 | 0.0619 | 4.2% | 72.9% | 0.0% | 83.3% | 0.1813 |
-| always ask cash price | 1 | 0.0442 | 16.7% | 79.2% | 0.0% | 83.3% | 0.1177 |
-| random question order | 0 | 0.0619 | 4.2% | 72.9% | 0.0% | 83.3% | 0.1813 |
-| random question order | 1 | 0.0516 | 10.4% | 79.2% | 0.0% | 79.2% | 0.1383 |
+| ours | 0 | 0.0642 | 4.2% | 72.9% | 0.0% | 83.3% | 0.1863 |
+| ours | 1 | 0.0537 | 16.7% | 85.4% | 0.0% | 77.1% | 0.1344 |
+| missing=0 | 0 | 0.1210 | 29.2% | - | 56.2% | - | - |
+| midpoint fill | 0 | 0.0593 | 72.9% | - | 18.8% | - | - |
+| always ask cash price | 0 | 0.0642 | 4.2% | 72.9% | 0.0% | 83.3% | 0.1863 |
+| always ask cash price | 1 | 0.0465 | 16.7% | 79.2% | 0.0% | 83.3% | 0.1227 |
+| random question order | 0 | 0.0642 | 4.2% | 72.9% | 0.0% | 83.3% | 0.1863 |
+| random question order | 1 | 0.0527 | 10.4% | 79.2% | 0.0% | 81.2% | 0.1427 |
 | model asked directly | 0 | 0.1604 | 37.5% | - | 58.3% | - | - |
 
 Questions needed for a definite verdict:
 
 | method | decided | mean questions when decided | accuracy (all) | accuracy when decided |
 |---|---|---|---|---|
-| ours | 72.9% | 2.14 | 72.9% | 100.0% |
+| ours | 72.9% | 2.17 | 72.9% | 100.0% |
 | always ask cash price | 16.7% | 0.75 | 16.7% | 100.0% |
-| random question order | 72.9% | 2.66 | 72.9% | 100.0% |
+| random question order | 72.9% | 2.69 | 72.9% | 100.0% |
 
 Our ranges by whether the case has an out-of-range true value:
 
 | subset | n | range coverage | range width |
 |---|---|---|---|
 | all values in range | 23 | 100.0% | 0.1988 |
-| some value outside | 25 | 68.0% | 0.1652 |
+| some value outside | 25 | 68.0% | 0.1748 |
 
 #### 200 synthetic cases (regex extraction, fresh seed 20261301)
 
@@ -326,13 +328,13 @@ Where a baseline beats us (averages), seed-20261222 200-case run:
 Where a baseline beats us (averages), 48-case model run:
 
 - `regex parser` beats us on missing-term recall: 1.0000 vs 0.9820
-- `missing=0` beats us on decision accuracy, 0 questions: 0.3125 vs 0.0417
-- `midpoint fill` beats us on cost error / price, 0 questions: 0.0587 vs 0.0619
+- `missing=0` beats us on decision accuracy, 0 questions: 0.2917 vs 0.0417
+- `midpoint fill` beats us on cost error / price, 0 questions: 0.0593 vs 0.0642
 - `midpoint fill` beats us on decision accuracy, 0 questions: 0.7292 vs 0.0417
-- `always ask cash price` beats us on cost error / price, 1 question: 0.0442 vs 0.0515
+- `always ask cash price` beats us on cost error / price, 1 question: 0.0465 vs 0.0537
 - `always ask cash price` beats us on range coverage, 1 question: 0.8333 vs 0.7708
-- `always ask cash price` beats us on range width / price, 1 question: 0.1177 vs 0.1295
-- `random question order` beats us on range coverage, 1 question: 0.7917 vs 0.7708
+- `always ask cash price` beats us on range width / price, 1 question: 0.1227 vs 0.1344
+- `random question order` beats us on range coverage, 1 question: 0.8125 vs 0.7708
 - `model asked directly` beats us on decision accuracy: 0.3750 vs 0.0417
 
 Where a baseline beats us (averages), seed-20261301 200-case run:

@@ -300,3 +300,49 @@ def test_non_object_json_reply_raises_model_error(monkeypatch):
     ]}))
     with pytest.raises(vision.ModelError, match="not an object"):
         vision.complete_json("Extract the loan fields as JSON", {})
+
+
+def _one(name, value, snippet, text=None, market="US"):
+    from app import extract as module
+    raw = {"market": market, "fields": {name: {"status": "stated", "value": value, "snippet": snippet}}}
+    return module.validate(raw, snippet if text is None else text)["fields"][name]["status"]
+
+
+@pytest.mark.parametrize("name,value,snippet", [
+    ("price", 60000, "Rs.60,000"), ("months", 12, "12 months"), ("months", 24, "2 years"),
+    ("fee", 0, "no set up fee"), ("monthly_payment", 99, "$99 mo."),
+])
+def test_plain_values_are_stated(name, value, snippet):
+    assert _one(name, value, snippet) == "stated"
+
+
+@pytest.mark.parametrize("name,value,snippet", [
+    ("months", 24, "12 months"), ("apr", 0.36, "up to 36% APR"), ("apr", 0.2999, "19.99% to 29.99% APR"),
+    ("fee", 500, "fee up to $500"), ("fee", 0, "No interest charges if paid in full"), ("fee", 0, "$0 due today"),
+    ("interest_type", "deferred", "Interest is waived, never charged"),
+])
+def test_bounds_and_wrong_values_are_ambiguous(name, value, snippet):
+    assert _one(name, value, snippet) == "ambiguous"
+
+
+def test_waived_is_checked_against_the_whole_ad():
+    ad = "0% APR for 12 months*\n*Interest is charged from the purchase date if not paid in full."
+    assert _one("interest_type", "waived", "0% APR for 12 months", ad) == "ambiguous"
+
+
+def test_india_reads_the_monthly_instalment():
+    assert _one("monthly_payment", 5444, "EMI of Rs.5,444", market="IN") == "stated"
+
+
+def test_long_digit_runs_are_fast():
+    import time
+    start = time.perf_counter()
+    _one("apr", 0, "0% " + "1" * 10000)
+    assert time.perf_counter() - start < 0.5
+
+
+def test_billed_unless_cleared_is_deferred_not_waived():
+    line = "Interest accrues from day one and is billed unless the balance is cleared in time."
+    assert _one("interest_type", "deferred", line) == "stated"
+    assert _one("interest_type", "waived", "0% APR for 12 months", "0% APR for 12 months\n" + line) == "ambiguous"
+    assert _one("months", 12, "12") == "stated"

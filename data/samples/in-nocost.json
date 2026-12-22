@@ -25,6 +25,11 @@
       "value": null,
       "snippet": null
     },
+    "monthly_payment": {
+      "status": "missing",
+      "value": null,
+      "snippet": null
+    },
     "cash_discount": {
       "status": "missing",
       "value": null,

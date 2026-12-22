@@ -19,7 +19,7 @@
 - **Scenario grid.** `app/scenarios.py` enumerates evenly spaced values for each unknown term, using the ranges in `data/assumptions.v1.json`, and weights every combination equally. The output is labelled as weighting, not probability.
 - **Validation.** Model output is checked against a schema, snippets must appear in the pasted text, out-of-range values are dropped, and a discount at or above the price is marked ambiguous.
 - **Web layer.** FastAPI in `app/main.py`, with plain HTML, CSS, JavaScript and inline SVG in `static/`. No frontend framework and no database.
-- **Tests.** pytest suites in `tests/` cover the engine, scenarios, extraction, API and benchmark code. Test result: `249 passed` (from `python -m pytest -q`).
+- **Tests.** pytest suites in `tests/` cover the engine, scenarios, extraction, API and benchmark code. Test result: `265 passed` (from `python -m pytest -q`).
 - **Benchmark harness.** `bench/` compares the extractor, a regex parser and simple baselines on a synthetic set, and saves direct model replies under `bench/saved/direct`.
 
 ## Challenges
@@ -98,45 +98,45 @@ Where a baseline beats us (averages):
 
 Run with `.venv\Scripts\python -m bench.run --model --n 48` (Windows) or `.venv/bin/python -m bench.run --model --n 48` (macOS/Linux). 25 of the 48 cases have at least one true value outside the generator's in-range bounds. Model extraction ran through the hosted LLM API configured through an environment variable; 0 of 48 calls failed, and failures count as nothing extracted. The model asked directly answered 48 of 48, and unanswered cases count as not correct.
 
-- Extraction: ours field F1 0.971, missing-term recall 98.2%; regex parser field F1 0.940, missing-term recall 100.0%; model asked directly field F1 0.951, missing-term recall 87.4%.
+- Extraction: ours field F1 0.968, missing-term recall 98.2%; regex parser field F1 0.940, missing-term recall 100.0%; model asked directly field F1 0.951, missing-term recall 87.4%.
 
 | method | questions | cost error | decision accuracy | forced-choice accuracy | wrong | range coverage | range width |
 |---|---|---|---|---|---|---|---|
-| ours | 0 | 0.0619 | 4.2% | 72.9% | 0.0% | 83.3% | 0.1813 |
-| ours | 1 | 0.0515 | 16.7% | 85.4% | 0.0% | 77.1% | 0.1295 |
-| missing=0 | 0 | 0.1162 | 31.2% | - | 54.2% | - | - |
-| midpoint fill | 0 | 0.0587 | 72.9% | - | 18.8% | - | - |
-| always ask cash price | 0 | 0.0619 | 4.2% | 72.9% | 0.0% | 83.3% | 0.1813 |
-| always ask cash price | 1 | 0.0442 | 16.7% | 79.2% | 0.0% | 83.3% | 0.1177 |
-| random question order | 0 | 0.0619 | 4.2% | 72.9% | 0.0% | 83.3% | 0.1813 |
-| random question order | 1 | 0.0516 | 10.4% | 79.2% | 0.0% | 79.2% | 0.1383 |
+| ours | 0 | 0.0642 | 4.2% | 72.9% | 0.0% | 83.3% | 0.1863 |
+| ours | 1 | 0.0537 | 16.7% | 85.4% | 0.0% | 77.1% | 0.1344 |
+| missing=0 | 0 | 0.1210 | 29.2% | - | 56.2% | - | - |
+| midpoint fill | 0 | 0.0593 | 72.9% | - | 18.8% | - | - |
+| always ask cash price | 0 | 0.0642 | 4.2% | 72.9% | 0.0% | 83.3% | 0.1863 |
+| always ask cash price | 1 | 0.0465 | 16.7% | 79.2% | 0.0% | 83.3% | 0.1227 |
+| random question order | 0 | 0.0642 | 4.2% | 72.9% | 0.0% | 83.3% | 0.1863 |
+| random question order | 1 | 0.0527 | 10.4% | 79.2% | 0.0% | 81.2% | 0.1427 |
 | model asked directly | 0 | 0.1604 | 37.5% | - | 58.3% | - | - |
 
 Questions needed for a definite verdict (extraction: model):
 
 | method | decided | mean questions when decided | accuracy (all) | accuracy when decided |
 |---|---|---|---|---|
-| ours | 72.9% | 2.14 | 72.9% | 100.0% |
+| ours | 72.9% | 2.17 | 72.9% | 100.0% |
 | always ask cash price | 16.7% | 0.75 | 16.7% | 100.0% |
-| random question order | 72.9% | 2.66 | 72.9% | 100.0% |
+| random question order | 72.9% | 2.69 | 72.9% | 100.0% |
 
 Our ranges by whether the case has an out-of-range true value:
 
 | cases | n | range coverage | range width |
 |---|---|---|---|
 | all values in range | 23 | 100.0% | 0.1988 |
-| some value outside | 25 | 68.0% | 0.1652 |
+| some value outside | 25 | 68.0% | 0.1748 |
 
 Where a baseline beats us (averages):
 
 - regex parser beats us on missing-term recall: 1.0000 vs 0.9820.
-- missing=0 beats us on decision accuracy, 0 questions: 0.3125 vs 0.0417.
-- midpoint fill beats us on cost error / price, 0 questions: 0.0587 vs 0.0619.
+- missing=0 beats us on decision accuracy, 0 questions: 0.2917 vs 0.0417.
+- midpoint fill beats us on cost error / price, 0 questions: 0.0593 vs 0.0642.
 - midpoint fill beats us on decision accuracy, 0 questions: 0.7292 vs 0.0417.
-- always ask cash price beats us on cost error / price, 1 question: 0.0442 vs 0.0515.
+- always ask cash price beats us on cost error / price, 1 question: 0.0465 vs 0.0537.
 - always ask cash price beats us on range coverage, 1 question: 0.8333 vs 0.7708.
-- always ask cash price beats us on range width / price, 1 question: 0.1177 vs 0.1295.
-- random question order beats us on range coverage, 1 question: 0.7917 vs 0.7708.
+- always ask cash price beats us on range width / price, 1 question: 0.1227 vs 0.1344.
+- random question order beats us on range coverage, 1 question: 0.8125 vs 0.7708.
 - model asked directly beats us on decision accuracy: 0.3750 vs 0.0417.
 
 ### Fresh seed 20261301, 200 cases, regex extraction (`seed_20261301/results.md`)
