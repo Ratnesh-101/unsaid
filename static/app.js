@@ -95,6 +95,7 @@ function showInvalid(control) {
   control.scrollIntoView({ block: 'center' });
 }
 const announce = text => { $('live').textContent = text; };
+const spoken = () => $('headline').textContent + '. ' + $('headline-detail').textContent;
 
 async function api(url, options) {
   let res;
@@ -118,6 +119,7 @@ function loadOffer(data, imageUrl) {
   $('output').hidden = true;
   $('waiting').hidden = false;
   $('confirm').disabled = false;
+  $('confirm-top').disabled = false;
   fail('');
   renderAd();
   renderSlots();
@@ -223,6 +225,24 @@ function describeSlot(name) {
   }
   slot.dataset.state = status;
   src.append(h('b', {}, tag), ...extra);
+  renderQuick();
+}
+
+function renderQuick() {
+  const known = [], blank = [];
+  for (const name of FIELDS[market()]) {
+    const control = $('f-' + name);
+    if (!control) return;
+    const field = state.offer.fields[name] || { status: 'missing' };
+    const answered = name in state.answers;
+    const v = answered ? state.answers[name] : fromInput(name, control.value);
+    if (v === null) { blank.push(LABELS[name] + (field.status === 'ambiguous' ? ' (unclear)' : '')); continue; }
+    const from = answered ? ' (your answer)' : field.status === 'stated' && field.value === v ? '' : ' (you entered)';
+    known.push(h('li', {}, LABELS[name] + ': ', h('strong', {}, Number.isNaN(v) ? control.value : show(name, v)), from));
+  }
+  $('quick-known').replaceChildren(...known);
+  $('quick-blank').textContent = blank.length ? 'Blank, so unknown (not zero): ' + blank.join(', ') + '.' : 'No blanks.';
+  $('quick').hidden = false;
 }
 
 function edited(name) {
@@ -272,7 +292,7 @@ function readOffer() {
 /* ---- calculation ---- */
 
 function setBusy(busy) {
-  for (const b of [$('confirm'), ...document.querySelectorAll('#question button, #answered button, #assume-form button')]) {
+  for (const b of [$('confirm'), $('confirm-top'), ...document.querySelectorAll('#question button, #answered button, #assume-form button')]) {
     if (!b) continue;
     b.disabled = busy;
     b.setAttribute('aria-disabled', String(busy));
@@ -330,27 +350,34 @@ function span(lo, hi, fmt, label) {
   return [numButton(fmt(lo), 'lowest ' + label, 'low'), ' to ', numButton(fmt(hi), 'highest ' + label, 'high')];
 }
 
+// the lead is the short verdict; the detail says what was and was not counted
 function headline(r) {
-  const cost = span(r.cost_min, r.cost_max, money, 'extra cost of the plan');
+  const cost = () => span(r.cost_min, r.cost_max, money, 'extra cost of the plan');
   const apr = num(r.apr_min) && num(r.apr_max)
     ? [' (nominal APR ', ...span(r.apr_min, r.apr_max, percent, 'nominal APR'), ')'] : [];
   const open = (r.unknowns || []).length > 0 || Object.keys(r.assumptions_used || {}).length > 0;
-  const when = open ? ' for every value tested in what is still open.' : ' when these terms apply.';
-  const start = money(r.cost_max) === money(0)
-    ? ['Before counting what your money could earn, the plan adds no charges and loses no discount', ...apr]
-    : ['Before counting what your money could earn, charges and lost discount are ', ...cost, ...apr];
-  const then = '; after counting it, ';
+  const free = money(r.cost_max) === money(0);
+  const before = free
+    ? ['Before counting what your money could earn, the plan adds no charges and loses no discount', ...apr, '.']
+    : ['Before counting what your money could earn, charges and lost discount are ', ...cost(), ...apr, '.'];
+  const after = text => [...before, ' After counting it, ' + text + (open ? ' for every value tested in what is still open.' : ' when these terms apply.')];
+  const lead = text => [text + (open ? ' in every case tested' : '')];
   if (r.verdict === 'pay_now') {
-    const tie = r.advantage_min <= 0.005;
-    return [...start, then + 'paying now costs ' + (tie ? 'the same or less' : 'less') + when];
+    const who = 'paying now costs ' + (r.advantage_min <= 0.005 ? 'the same or less' : 'less');
+    return { lead: lead(nice(who)), detail: after(who) };
   }
   if (r.verdict === 'plan') {
-    const tie = r.advantage_max >= -0.005;
-    return [...start, then + 'paying over time costs ' + (tie ? 'the same or less' : 'less') + when];
+    const who = 'paying over time costs ' + (r.advantage_max >= -0.005 ? 'the same or less' : 'less');
+    return { lead: lead(nice(who)), detail: after(who) };
   }
-  if (r.verdict === 'same') return [...start, then + 'both ways cost about the same' + when];
-  return ['Can’t tell yet: before counting what your money could earn, charges and lost discount are ', ...cost, ...apr,
-    then + 'either way could cost less.'];
+  if (r.verdict === 'same') return { lead: lead('Both ways cost about the same'), detail: after('both ways cost about the same') };
+  const extra = free ? ['The plan adds no charges']
+    : ['The plan ' + (money(r.cost_min) === money(r.cost_max) ? 'costs ' : 'could cost '), ...cost(), ' extra'];
+  return {
+    lead: ['Can’t tell yet. ', ...extra],
+    detail: [free ? 'No discount is lost either' : 'That is charges and lost discount', ...apr,
+      ', before counting what your money could earn. After counting it, either way could cost less.'],
+  };
 }
 
 function renderBreakEven(r) {
@@ -432,10 +459,10 @@ function nextQuestion(r) {
   return term ? { term, best: false } : null;
 }
 
-function why(q) {
-  if (q.reduction > 1e-9) return 'Asked first because, of the open blanks, it is the one most likely to change the answer.';
-  if (q.width_reduction >= 0.005) return 'Asked first because it would narrow the cost range.';
-  return 'A blank that is still open.';
+function why(q, when) {
+  if (q.reduction > 1e-9) return when + ' because, of the open blanks, it is the one most likely to change the answer.';
+  if (q.width_reduction >= 0.005) return when + ' because it would narrow the cost range.';
+  return when + ': a blank that is still open.';
 }
 
 function renderQuestion(r) {
@@ -456,8 +483,10 @@ function renderQuestion(r) {
     return;
   }
   const { term } = q;
+  const open = (r.unknowns || []).length;
   box.append(h('h3', { id: 'q-title', tabindex: '-1' }, QUESTIONS[term] || LABELS[term] || term),
-    h('p', { class: 'why' }, q.best ? why(r.question) : 'Another blank that is still open.'));
+    h('p', { class: 'why' }, why(q.best ? r.question : {}, Object.keys(state.answers).length || state.skipped.size ? 'Asked next' : 'Asked first'),
+      ' ' + open + (open === 1 ? ' blank' : ' blanks') + ' still open, this one included.'));
   const idk = h('button', {
     type: 'button', class: 'idk',
     onclick: () => { state.skipped.add(term); renderQuestion(r); $('q-title').focus(); announce('Skipped. ' + $('q-title').textContent); },
@@ -569,8 +598,11 @@ function renderResult() {
   $('stale').hidden = true;
   $('fresh').hidden = false;
   $('change').textContent = '';
+  const { lead, detail } = headline(r);
   $('headline').textContent = '';
-  $('headline').append(...headline(r));
+  $('headline').append(...lead);
+  $('headline-detail').textContent = '';
+  $('headline-detail').append(...detail);
   const warnings = $('warnings');
   warnings.textContent = '';
   if (Array.isArray(r.warnings) && r.warnings.length > 0) {
@@ -590,7 +622,7 @@ function renderResult() {
     share.append('Paying now came out cheaper in ', numButton(Math.round(r.share_pay_now * 100) + '%', 'share of combinations where paying now is cheaper', 'mid'),
       ' of ' + r.n_scenarios + ' combinations tested. ' + (r.weighting || ''));
   }
-  announce($('headline').textContent + ' Total extra cost ' + money(r.cost_min) + ' to ' + money(r.cost_max) + '.');
+  announce(spoken());
 }
 
 /* ---- sources and cash flows ---- */
@@ -599,6 +631,13 @@ function entries() {
   const used = state.result.assumptions_used || {};
   if (Array.isArray(used)) return Object.fromEntries(used.map(e => [e.term, e]));
   return used;
+}
+
+function provenance(e) {
+  if (e.status === 'edited by you') return ['Status: edited by you, no source for these values. '];
+  const url = /^https?:\/\//i.test(e.source_url || '') ? e.source_url : null;
+  return ['Status: ' + (e.status || 'unverified') + '. ',
+    url ? ['Source: ', h('a', { href: url, rel: 'noopener noreferrer', target: '_blank' }, url), '. '] : 'No source link. '];
 }
 
 function rangeText(e) {
@@ -623,8 +662,8 @@ function sourceList() {
   for (const [name, e] of Object.entries(entries())) {
     if (given[name] !== null && given[name] !== undefined) continue;
     if (name in state.answers) continue;
-    items.push(h('li', {}, h('strong', {}, (LABELS[name] || name) + ': ' + rangeText(e)), '. Assumption, status: ' + (e.status || 'unverified') + '. ' +
-      (e.source_url ? 'Source: ' + e.source_url : 'No source given') + (e.date ? ', entered ' + e.date : '') + '. ' + (e.note || '')));
+    items.push(h('li', {}, h('strong', {}, (LABELS[name] || name) + ': ' + rangeText(e)), '. Assumption. ', ...provenance(e).flat(),
+      (e.date ? 'Entered ' + e.date + '. ' : '') + (e.note || '')));
   }
   return h('ul', { class: 'sources' }, items);
 }
@@ -693,8 +732,14 @@ function renderAssumptionForm() {
       }));
     form.append(h('fieldset', { class: 'range' }, h('legend', {}, LABELS[term] || term),
       h('div', { class: 'pair' }, input('low'), input('high')),
-      h('p', {}, (state.overrides[term] ? 'Edited by you. ' : 'Unverified, no source. ') + (e.note || ''))));
+      h('p', {}, ...provenance(state.overrides[term] ? { status: 'edited by you' } : e).flat(), e.note || '')));
   }
+  const counts = {};
+  for (const [term, e] of Object.entries(list)) {
+    const status = state.overrides[term] ? 'edited by you' : e.status || 'unverified';
+    counts[status] = (counts[status] || 0) + 1;
+  }
+  $('assume-title').textContent = 'Assumed ranges, editable (' + Object.entries(counts).map(([k, n]) => n + ' ' + k).join(', ') + ')';
   form.append(h('div', { class: 'actions' }, h('button', { type: 'submit', id: 'assume-apply' }, 'Apply ranges'),
     h('button', { type: 'button', id: 'assume-reset', onclick: () => applyOverrides({}) }, 'Reset to defaults')),
     h('p', { id: 'assume-locked' }, 'Confirm the blanks first; ranges can be applied after that.'));
@@ -748,7 +793,7 @@ $('assume-form').addEventListener('submit', e => {
     const tidy = v => v === null ? null : round(v);
     if (tidy(low) !== tidy(entry.low) || tidy(high) !== tidy(entry.high)) next[term] = { low: tidy(low), high: tidy(high) };
   }
-  applyOverrides(next).then(ok => { if (ok) announce('Ranges applied. ' + $('headline').textContent); });
+  applyOverrides(next).then(ok => { if (ok) announce('Ranges applied. ' + spoken()); });
 });
 
 /* ---- wiring ---- */

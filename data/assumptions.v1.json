@@ -6,19 +6,19 @@
         "low": 0,
         "high": 999,
         "unit": "money",
-        "source_url": "",
+        "source_url": "https://www.icici.bank.in/content/dam/managed-assets/docs/personal/cards/MITC_cc.pdf",
         "date": "2026-12-22",
-        "status": "unverified",
-        "note": "Processing fee in rupees. Collect from lender or card-issuer EMI fee schedules."
+        "status": "sourced",
+        "note": "Processing fee in rupees. ICICI card MITC (updated 3 Jul 2025): Instant EMI \"Rs.199+GST\"; special campaigns up to \"999 or 1% of Loan Amount\". The zero end comes from SBI Card Flexipay terms (15 Jun to 14 Jul 2026), \"Processing Fee will be waived off\" for 24 and 36 month bookings: https://www.sbicard.com/sbi-card-en/assets/docs/pdf/tnc/flexipay-emi-low-roi-tnc-15june26to14Jul26.pdf . The range is narrower than the market: SBI charges 1% up to Rs 2,000, and ICICI EMI on Call up to 2% of the transaction. GST is extra."
       },
       "bank_rate": {
         "low": 0.13,
         "high": 0.18,
         "unit": "rate",
-        "source_url": "",
+        "source_url": "https://www.icici.bank.in/content/dam/managed-assets/docs/personal/cards/MITC_cc.pdf",
         "date": "2026-12-22",
-        "status": "unverified",
-        "note": "Annual rate the bank charges on the EMI. Collect from card-issuer EMI terms."
+        "status": "partly sourced",
+        "note": "Annual EMI rate. ICICI card MITC (updated 3 Jul 2025): \"15.99\" (Instant EMI, EMI on Call), \"15% to 18%\" (POS/ECOM), special campaigns \"14.99% and 20%\". This shows the 18% end, not 13%. The range is narrower than the market: SBI Card Flexipay lists 09.75% to 25.00% from 15 Jun 2026: https://www.sbicard.com/sbi-card-en/assets/docs/pdf/tnc/flexipay-emi-low-roi-tnc-15june26to14Jul26.pdf"
       },
       "cash_discount": {
         "low": 0,
@@ -27,34 +27,34 @@
         "source_url": "",
         "date": "2026-12-22",
         "status": "unverified",
-        "note": "Discount forgone by choosing EMI. Collect paired full-payment and EMI prices for the same item."
+        "note": "Discount forgone by choosing EMI. No page found that supports 0% to 10%. Collect paired full-payment and EMI prices for the same item."
       },
       "alt_savings": {
         "low": 0.03,
         "high": 0.07,
         "unit": "annual_rate",
-        "source_url": "",
+        "source_url": "https://www.icici.bank.in/personal-banking/deposits/fixed-deposit/fd-interest-rates",
         "date": "2026-12-22",
-        "status": "unverified",
-        "note": "Return given up by paying from savings. Collect published savings and deposit rates."
+        "status": "partly sourced",
+        "note": "Return given up by paying from savings. ICICI fixed deposits, w.e.f. 22 December 2026: from \"3.00%\" to \"up to 6.90%\" for general customers (the page's table tops out lower, at 6.55% under Rs 3 crore). This shows 3%, not 7%. Fixed deposits only; savings account rates are not covered."
       },
       "alt_borrow": {
         "low": 0.11,
         "high": 0.24,
         "unit": "annual_rate",
-        "source_url": "",
+        "source_url": "https://www.axis.bank.in/loans/personal-loan/interest-rates-charges",
         "date": "2026-12-22",
-        "status": "unverified",
-        "note": "Cost of borrowing the money instead. Collect published personal-loan rates."
+        "status": "partly sourced",
+        "note": "Cost of borrowing instead. Axis Bank personal loans (page dated Dec 2026): \"from a modest 9.99%p.a. to a maximum of 22% per annum\". This covers 11% but does not reach 24%. The page's rate table shows different figures (down to 8.75%, up to 21.55%), so rates below 11% exist. One lender only; fees not included."
       },
       "alt_card": {
         "low": 0.3,
         "high": 0.45,
         "unit": "annual_rate",
-        "source_url": "",
+        "source_url": "https://www.icici.bank.in/content/dam/managed-assets/docs/personal/cards/MITC_cc.pdf",
         "date": "2026-12-22",
-        "status": "unverified",
-        "note": "Cost of carrying a card balance. Collect card-issuer finance charges."
+        "status": "partly sourced",
+        "note": "Cost of carrying a card balance. ICICI card MITC (updated 3 Jul 2025): \"3.75% per month i.e., 45% per annum\", which supports 45%. It does not show 30%. The same document says the rate \"can be as low as 1.25% per month (15% per annum)\", below this range. GST not included."
       }
     },
     "US": {
@@ -62,19 +62,19 @@
         "low": 0,
         "high": 50,
         "unit": "money",
-        "source_url": "",
+        "source_url": "https://www.synchrony.com/docs/husqvarna-financing-terms.pdf",
         "date": "2026-12-22",
-        "status": "unverified",
-        "note": "Unsourced assumption: a set-up or plan fee of $0 to $50. Collect from plan agreements."
+        "status": "partly sourced",
+        "note": "Plan or promo fee. Husqvarna card promotions by Synchrony (1 Sep to 31 Oct 2026): \"A Promo Fee does not apply to this offer\" on a deferred-interest plan, which supports $0. CONTRADICTS the $50 high: the same page says \"A $150 promo fee will be charged\" on equal-payment promotions of 18 months or more. One card program only."
       },
       "apr": {
         "low": 0.2,
         "high": 0.36,
         "unit": "annual_rate",
-        "source_url": "",
+        "source_url": "https://www.consumerfinance.gov/data-research/research-reports/issue-spotlight-the-high-cost-of-retail-credit-cards/",
         "date": "2026-12-22",
-        "status": "unverified",
-        "note": "APR behind a promotional offer. Collect from store-card and financing agreements."
+        "status": "partly sourced",
+        "note": "APR behind a promotion. CFPB issue spotlight on retail cards: top retailers' private label APRs range from 21.99% to 35.99%, average 32.66% (December 2024). This supports the high end (36% rounded) but not 20%. Covers retail cards generally, not only deferred-interest plans."
       },
       "monthly_payment": {
         "low": 0.03,
@@ -83,43 +83,43 @@
         "source_url": "",
         "date": "2026-12-22",
         "status": "unverified",
-        "note": "Unsourced assumption. From 3% of price (capped at half the payment that clears the balance in the promo period) up to that clearing payment. An edited low is used as entered."
+        "note": "Unsourced assumption. From 3% of price (capped at half the payment that clears the balance in the promo period) up to that clearing payment. An edited low is used as entered. The 3% floor may be too high: the Target card agreement (R04.20) sets the minimum at $29 or 1% of the balance plus interest and fees, whichever is greater."
       },
       "cash_discount": {
         "low": 0,
         "high": 0.05,
         "unit": "fraction_of_price",
-        "source_url": "",
+        "source_url": "https://www.target.com/help/article/000062733",
         "date": "2026-12-22",
-        "status": "unverified",
-        "note": "Discount or rewards forgone. Collect paired pay-now and financed prices."
+        "status": "partly sourced",
+        "note": "Discount or rewards forgone. Target Circle Card: \"you will receive 5% off your purchases\". This shows a 5% card discount exists; it does not show that choosing financing forgoes it, or the 0% end. Some retailers may differ."
       },
       "alt_savings": {
         "low": 0,
         "high": 0.045,
         "unit": "annual_rate",
-        "source_url": "",
+        "source_url": "https://www.chase.com/content/dam/chase-ux/ratesheets/pdfs/rdfl1.pdf",
         "date": "2026-12-22",
-        "status": "unverified",
-        "note": "Return given up by paying from savings. Collect published savings rates."
+        "status": "partly sourced",
+        "note": "Return given up by paying from savings. Chase rate sheet as of 18 December 2026 (Florida): Chase Savings \"0.01%\", which supports the zero end (rounded). It does not show 4.5%. Ally online savings showed 3.35% on 17 December 2026: https://www.ally.com/bank/online-savings-account/"
       },
       "alt_borrow": {
         "low": 0.08,
         "high": 0.36,
         "unit": "annual_rate",
-        "source_url": "",
+        "source_url": "https://www.bestegg.com/personal-loans/",
         "date": "2026-12-22",
-        "status": "unverified",
-        "note": "Cost of borrowing the money instead. Collect published personal-loan rates."
+        "status": "sourced",
+        "note": "Cost of borrowing instead. Best Egg personal loans: \"APR) range from 7.99%-35.99%\", which supports 8% and 36% after rounding. The same page also says 6.99% in another section. One online lender only; qualification applies."
       },
       "alt_card": {
         "low": 0.2,
         "high": 0.3,
         "unit": "annual_rate",
-        "source_url": "",
+        "source_url": "https://www.federalreserve.gov/releases/g19/Current/",
         "date": "2026-12-22",
-        "status": "unverified",
-        "note": "Cost of carrying a card balance. Collect published card APRs."
+        "status": "partly sourced",
+        "note": "Cost of carrying a card balance. Federal Reserve G.19 (7 December 2026), Q3 2026: 21.19% all card accounts, 22.36% accounts assessed interest. These averages fall inside the range but do not show 20% or 30%. Retail cards run higher: CFPB reports over 90% had a maximum APR above 30% (June 2024)."
       }
     }
   }

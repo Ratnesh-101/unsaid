@@ -35,7 +35,7 @@ python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt && 
 
 Then open <http://127.0.0.1:8000>. The Windows line was tested on a copy of the project on Windows 11 with Python 3.13. The macOS / Linux line has not been tested.
 
-Tests (`265 passed`):
+Tests (`266 passed`):
 
 ```powershell
 .venv\Scripts\python -m pytest -q
@@ -107,9 +107,9 @@ Privacy: when you use your own offer, its text or image is sent to Google's Gemi
 
 ## Data sources
 
-### Assumption ranges: all unverified
+### Assumption ranges
 
-The ranges in [`data/assumptions.v1.json`](data/assumptions.v1.json) have **no source**. Each is marked `unverified`, with an empty `source_url` and a note on what to collect. They are assumptions, not market data, quotes or probabilities. You can edit them in the app.
+The ranges in [`data/assumptions.v1.json`](data/assumptions.v1.json) carry a status, source link, access date and note. Of the 13 ranges, 2 are `sourced`, 9 `partly sourced` and 2 `unverified` (India cash discount and US monthly payment). Several sources go beyond the ranges used here, and the ranges have **not** been widened: India processing fees up to ₹2,000 or an uncapped 2% (range ₹0–999); India EMI bank rates from 9.75% to 25% (range 13–18%); India card EMI rates as low as 15% (card range starts at 30%); US fees up to $150 (range $0–50); US retail card APRs above 30% (card range ends at 30%). Results for offers outside a range can be wrong. They are assumptions, not probabilities, and you can edit them in the app.
 
 | Term | India | US |
 |---|---|---|
@@ -348,7 +348,7 @@ Where a baseline beats us (averages), seed-20261301 200-case run:
 
 ## Limitations
 
-- No assumption range is sourced or verified.
+- Only 2 of 13 assumption ranges are sourced; several sources go beyond the ranges used (see Assumption ranges).
 - Results depend on the ranges chosen. A true value outside a range can fall outside the result.
 - Benchmark synthetic cases whose true values are in range are drawn from the same bounds as [`data/assumptions.v1.json`](data/assumptions.v1.json), so their range coverage is by construction.
 - The grid samples points, weights them equally and is not a probability model.

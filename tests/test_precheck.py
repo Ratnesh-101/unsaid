@@ -36,12 +36,17 @@ def test_every_amount_has_its_range_and_flows(market):
         detail = effect["detail"]
         assert detail["method"]
         assert item["term"] == "interest_type" or item["term"] in {a["term"] for a in detail["assumptions"]}
-        assert all(a["status"] == "unverified" and a["note"] for a in detail["assumptions"])
+        assert all(a["status"] in ("unverified", "partly sourced", "sourced") and a["note"] for a in detail["assumptions"])
         for side in ("low", "high"):
             flow = detail["examples"][side]
             cost = (flow["inputs"]["cash_discount"] if item["term"] == "cash_discount"
                     else sum(flow["outflows"]) - 1200)
             assert cost == pytest.approx(effect[side], abs=0.01)
+
+
+def test_assumed_amounts_have_no_paise():
+    for item in build_report(extraction("IN", price=60000, months=6), "")["missing"]:
+        assert not re.search(r"\.\d", item["effect"]["text"])
 
 
 def test_stated_terms_are_not_listed():
@@ -94,7 +99,8 @@ def test_wording_has_blanks_and_no_values(market):
 
 def test_references_only_for_india():
     india = build_report(extraction("IN"), "")
-    assert {r["paragraph"] for r in india["references"]} == {"6", "8", "13(3)"}
+    assert [r["paragraph"] for r in india["references"]] == ["6, 8", "13(3)"]
+    assert len({r["scope"] for r in india["references"]}) == len(india["references"])
     assert all("Accessed 2026-12-22" in r["scope"] for r in india["references"])
     assert "not legal advice" in india["disclaimer"]
     us = build_report(extraction("US"), "")

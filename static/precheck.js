@@ -39,8 +39,17 @@ const NAMES = {
 };
 const RATES = ['apr', 'bank_rate'];
 const percent = v => (Math.round(v * 10000) / 100) + '%';
-const cash = (v, market) => (market === 'IN' ? '₹' : '$') +
-  v.toLocaleString(market === 'IN' ? 'en-IN' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const cash = (v, market) => {
+  const digits = market !== 'IN' && Math.abs(v) < 100 && !Number.isInteger(v) ? 2 : 0;
+  return (market === 'IN' ? '₹' : '$') +
+    v.toLocaleString(market === 'IN' ? 'en-IN' : 'en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+};
+const isLink = url => /^https?:\/\//i.test(url || '');
+
+function provenance(a) {
+  return ['Status: ' + (a.status || 'unverified') + '. ',
+    isLink(a.source_url) ? h('span', {}, 'Source: ', h('a', { href: a.source_url, rel: 'noopener noreferrer' }, a.source_url), '. ') : 'No source link. '];
+}
 
 function shown(name, v, market) {
   if (typeof v !== 'number') return String(v);
@@ -79,8 +88,8 @@ function openDetail(item, amount, side, market) {
       h('button', { type: 'button', onclick: () => dialog.close() }, 'Close')),
     h('h3', {}, 'Assumed range'),
     detail.assumptions.length ? h('ul', { class: 'sources' }, detail.assumptions.map(a => h('li', {},
-      h('strong', {}, a.label + ': ' + rangeText(a, market)), '. Assumption, status: ' + a.status + '. ' +
-      (a.source_url ? 'Source: ' + a.source_url : 'No source given') + (a.date ? ', entered ' + a.date : '') + '. ' + a.note)))
+      h('strong', {}, a.label + ': ' + rangeText(a, market)), '. Assumption. ', ...provenance(a),
+      (a.date ? 'Entered ' + a.date + '. ' : '') + a.note)))
       : h('p', {}, 'No numeric range: each possible value is tried.'),
     h('h3', {}, 'Method'), h('p', {}, detail.method),
     h('h3', {}, 'Cash flows'), h('div', { class: 'choices', role: 'group', 'aria-label': 'Example' }, tabs), flows);
@@ -93,7 +102,7 @@ function effectText(item, market) {
   const { text, detail } = item.effect;
   if (!detail) return text;
   let n = 0;
-  return text.split(/([₹$][\d,]+\.\d\d)/).map((part, i) => {
+  return text.split(/([₹$][\d,]*\d)/).map((part, i) => {
     if (i % 2 === 0) return part;
     const side = n++ === 0 ? 'low' : 'high';
     const button = h('button', {
@@ -118,10 +127,12 @@ function render(report, adText) {
     h('section', {}, missing.map(m => h('div', { class: 'term' },
       h('h3', {}, m.label || m.term, h('span', { class: 'status-tag' }, m.status)),
       m.effect && m.effect.text ? h('p', {}, h('strong', {}, 'Why it matters: '), effectText(m, report.market)) : null,
+      ((m.effect && m.effect.detail && m.effect.detail.assumptions) || []).map(a =>
+        h('p', { class: 'range-source' }, 'Assumed range for ' + a.label + ': ' + rangeText(a, report.market) + '. ', ...provenance(a))),
       m.suggested_wording ? [h('p', {}, h('strong', {}, 'Suggested wording (fill the blanks with your real terms):')), h('blockquote', {}, m.suggested_wording)] : null))),
     (report.references || []).length ? h('section', {}, h('h3', {}, 'References'), report.references.map(r => h('div', {},
       h('p', {}, /^https?:\/\//i.test(r.url || '') ? h('a', { href: r.url, rel: 'noopener noreferrer' }, r.title) : h('strong', {}, r.title),
-        [r.scope, r.paragraph && 'Paragraph ' + r.paragraph].filter(Boolean).map(x => ' · ' + x)),
+        [r.scope, r.paragraph && (r.paragraph.includes(',') ? 'Paragraphs ' : 'Paragraph ') + r.paragraph].filter(Boolean).map(x => ' · ' + x)),
       r.quote ? h('blockquote', {}, r.quote) : null))) : null,
     h('p', { class: 'disclaimer' }, report.disclaimer || 'Not legal advice.'),
     h('button', { type: 'button', onclick: () => window.print() }, 'Print or save as PDF'),

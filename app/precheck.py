@@ -50,16 +50,12 @@ REFERENCES_IN = [
                  "exempt (para 10). It governs a pre-contract statement to borrowers, not advertising copy. "
                  "Not checked: whether later RBI Directions have replaced or consolidated it. "
                  f"Accessed {ACCESSED}.",
-        "paragraph": paragraph,
-        "quote": quote,
-    }
-    for paragraph, quote in (
-        ("6", "APR will include all charges which are levied by the RE."),
-        ("8", "Any fees, charges, etc. which are not mentioned in the KFS, cannot be charged by the REs to "
-              "the borrower at any stage during the term of the loan, without explicit consent of the "
-              "borrower."),
-    )
-] + [
+        "paragraph": "6, 8",
+        "quote": "Para 6: APR will include all charges which are levied by the RE.\n"
+                 "Para 8: Any fees, charges, etc. which are not mentioned in the KFS, cannot be charged by the "
+                 "REs to the borrower at any stage during the term of the loan, without explicit consent of "
+                 "the borrower.",
+    },
     {
         "title": "Reserve Bank of India (Non-Banking Financial Companies - Credit Cards: Issuance and "
                  "Conduct) Directions, 2025",
@@ -76,10 +72,10 @@ REFERENCES_IN = [
 DISCLAIMER = {
     "IN": "This is not legal advice and not a compliance determination. Whether any rule listed here "
           "applies depends on who lends and on what product; check with qualified counsel. Cost effects "
-          "use assumed, unverified ranges and are not probabilities or quotes.",
+          "use assumed ranges, each listed with its source status, and are not probabilities or quotes.",
     "US": "This is not legal advice and not a compliance determination. The RBI rules do not apply to US "
-          "offers, and no US legal references are given. Cost effects use assumed, unverified ranges and "
-          "are not probabilities or quotes.",
+          "offers, and no US legal references are given. Cost effects use assumed ranges, each listed with "
+          "its source status, and are not probabilities or quotes.",
 }
 
 
@@ -170,7 +166,7 @@ def _effect(market, term, values):
     non_alt = [name for name in result["assumptions_used"] if not name.startswith("alt_")]
     scope = "this term only" if len(non_alt) <= 1 else "with other unstated terms"
     return {"low": low, "high": high,
-            "text": f"{what} {symbol}{low:,.2f} to {symbol}{high:,.2f} (assumed range, {scope}).",
+            "text": f"{what} {symbol}{low:,.0f} to {symbol}{high:,.0f} (assumed range, {scope}).",
             "detail": _detail(market, term, offer, result)}
 
 

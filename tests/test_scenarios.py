@@ -13,20 +13,20 @@ def offer(base, **terms):
     return {**base, "terms": terms}
 
 
-def test_assumptions_file_is_labelled_unverified():
+def test_assumptions_file_status_matches_its_source():
     doc = assumptions.load()
     for market in doc["markets"].values():
         for entry in market.values():
-            assert entry["status"] == "unverified"
-            assert entry["source_url"] == ""
-            assert entry["date"] == "2026-12-22"
+            assert entry["status"] in {"sourced", "partly sourced", "unverified"}
+            assert bool(entry["source_url"]) == (entry["status"] != "unverified")
+            assert entry["note"] and entry["date"] == "2026-12-22"
 
 
 def test_merged_marks_only_edited_entries():
     entries = assumptions.merged("IN", {"fee": {"low": 10, "high": 20}})
     assert (entries["fee"]["low"], entries["fee"]["high"]) == (10, 20)
     assert entries["fee"]["status"] == "edited by you"
-    assert entries["bank_rate"]["status"] == "unverified"
+    assert entries["bank_rate"]["status"] == "partly sourced"
     assert assumptions.merged("IN")["fee"]["high"] == 999
 
 
@@ -139,7 +139,7 @@ def test_point_range_keeps_choices_equally_weighted():
 def test_unknown_us_fee_is_not_zero():
     r = scenarios.evaluate(offer(US, interest_type="waived", cash_discount=0), {"alt_rate": 0})
     assert (r["charges_min"], r["charges_max"]) == pytest.approx((0, 50))
-    assert r["assumptions_used"]["fee"]["status"] == "unverified"
+    assert r["assumptions_used"]["fee"]["status"] == assumptions.merged("US")["fee"]["status"]
 
 
 def test_tie_at_zero_rate_still_counts_as_plan():
