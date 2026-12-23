@@ -258,3 +258,19 @@ def test_cents_left_by_rounded_payments_are_flagged():
     r = scenarios.evaluate(offer({**US, "price": 1000}, monthly_payment=83.33, **base), {"alt_rate": 0})
     assert any("leave 0.04 unpaid" in w for w in r["warnings"])
     assert scenarios.evaluate(offer(US, monthly_payment=100, **base), {"alt_rate": 0})["warnings"] == []
+
+
+@pytest.mark.parametrize("price,months,payment,rate", [
+    (1000, 1, 1010, 0.12),  # one month at 1%
+    (10000, 2, 5075.124378, 0.12),  # 10000 * 0.01 / (1 - 1.01**-2)
+])
+def test_stated_instalments_imply_the_rate(price, months, payment, rate):
+    r = scenarios.evaluate({"market": "IN", "price": price, "months": months,
+                            "terms": {"monthly_payment": payment, "fee": 0, "cash_discount": 0}})
+    assert r["implied_rate"] == pytest.approx(rate, abs=1e-6)
+    assert "bank_rate" not in r["unknowns"] and "12.0%" in r["warnings"][0]
+    assert r["charges_min"] == pytest.approx(r["charges_max"])
+
+
+def test_no_implied_rate_for_a_no_cost_offer():
+    assert scenarios.evaluate(IN)["implied_rate"] is None

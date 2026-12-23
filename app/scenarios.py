@@ -169,9 +169,15 @@ def evaluate(offer, known=None, overrides=None, points=5):
     monthly = given.get("monthly_payment")
     fixed_payment = market == "IN" and monthly is not None and monthly * months > price + months
     underpaid = waived and monthly is not None and monthly * months < price - 0.01 * months
+    implied_rate = None
     if fixed_payment:
-        warnings.append("The stated instalments total more than the price, so this is not no-cost. GST on the "
-                        "interest is estimated from the bank rate shown or assumed.")
+        # the yearly rate at which the stated instalments repay exactly the price, fee left out
+        implied_rate = engine.nominal_apr(price, [monthly] * months)
+        warnings.append(
+            f"The stated instalments total more than the price, so this is not no-cost. They imply a yearly rate of "
+            f"about {implied_rate:.1%}" + ("" if "bank_rate" in given else ", used here in place of the bank rate")
+            + ". GST on the interest is added on top.")
+        given.setdefault("bank_rate", implied_rate)
     overpaid = waived and monthly is not None and monthly * months > price + 0.01 * months
     if overpaid:
         warnings.append(
@@ -258,7 +264,7 @@ def evaluate(offer, known=None, overrides=None, points=5):
     verdict = _verdict(advantages)
     if underpaid or overpaid:
         verdict = "cant_tell"
-    result = {"verdict": verdict, "share_pay_now": sum(a > TOLERANCE for a in advantages) / len(advantages)}
+    result = {"verdict": verdict, "implied_rate": implied_rate, "share_pay_now": sum(a > TOLERANCE for a in advantages) / len(advantages)}
     for label, field in (("advantage", "advantage"), ("charges", "charges"), ("discount", "discount"),
                          ("cost", "total_cost"), ("apr", "apr"), ("break_even", "break_even")):
         result[f"{label}_min"], result[f"{label}_max"] = span(field)
