@@ -159,16 +159,38 @@ def test_upload_above_json_limit_is_accepted(model):
     assert response.status_code == 200
 
 
-def test_busy_is_503_with_delay(monkeypatch):
+def test_busy_image_is_503_with_delay(monkeypatch):
     def busy(*args, **kwargs):
         raise vision.Busy(59)
 
     monkeypatch.setattr(vision, "complete_json", busy)
-    response = client.post("/api/extract", files={"text": (None, AD)})
+    response = client.post("/api/extract", files={"file": ("a.png", PNG, "image/png")})
     assert response.status_code == 503
     assert response.json()["detail"] == "The reader is busy, retry in 59 s."
     assert response.headers["retry-after"] == "59"
 
+
+
+@pytest.mark.parametrize("error,why", [(vision.Busy(59), "The model is busy"),
+                                       (vision.ModelError("boom"), "The model could not be reached")])
+def test_pasted_text_falls_back_to_the_pattern_reader(monkeypatch, error, why):
+    def broken(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(vision, "complete_json", broken)
+    for response in (client.post("/api/extract", files={"text": (None, AD)}),
+                     client.post("/api/precheck", json={"text": AD})):
+        assert response.status_code == 200
+        assert response.json()["notice"].startswith(why)
+
+
+def test_reading_routes_are_rate_limited(monkeypatch):
+    monkeypatch.setattr(main, "RATE_LIMIT", 3)
+    codes = [client.post("/api/precheck", json={"sample_id": "us-deferred"}).status_code for _ in range(4)]
+    assert codes == [200, 200, 200, 429]
+    refused = client.post("/api/extract", files={"text": (None, AD)})
+    assert refused.status_code == 429 and int(refused.headers["retry-after"]) >= 1
+    assert client.get("/api/samples").status_code == 200
 
 def test_notice_when_there_is_no_offer(monkeypatch):
     monkeypatch.setattr(vision, "complete_json", lambda *a, **k: {"market": "US", "fields": {}})

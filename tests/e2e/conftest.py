@@ -78,6 +78,7 @@ def server_url() -> Iterator[str]:
     base_url = f'http://127.0.0.1:{port}'
     env = os.environ.copy()
     env.pop('GEMINI_API_KEY', None)  # keep e2e runs hermetic
+    env['UNSAID_RATE_LIMIT'] = '1000'
     log_file = tempfile.TemporaryFile('w+', encoding='utf-8')
     command = [
         sys.executable, '-m', 'uvicorn', 'app.main:app',

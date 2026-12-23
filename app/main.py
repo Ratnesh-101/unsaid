@@ -1,4 +1,7 @@
 import json
+import os
+import time
+from collections import defaultdict, deque
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -25,6 +28,9 @@ MAX_BODY = MAX_FILE + 64 * 1024
 MAX_JSON = 64 * 1024
 KEYLESS_NOTICE = "Read by a simple pattern reader because no model key is set. Check every value."
 JSON_PATHS = ("/api/evaluate", "/api/precheck")
+RATE_LIMIT = int(os.environ.get("UNSAID_RATE_LIMIT", "30"))  # requests a minute per address, reading routes only
+RATE_WINDOW = 60
+_hits = defaultdict(deque)
 
 # Keeps uploads in memory: the default spools files over 1 MB to disk.
 MultiPartParser.spool_max_size = MAX_BODY
@@ -111,6 +117,24 @@ def _image_type(data):
     return None
 
 
+def _limit(request):
+    now = time.monotonic()
+    if len(_hits) > 10_000:
+        _hits.clear()
+    seen = _hits[request.client.host if request.client else "unknown"]
+    while seen and now - seen[0] > RATE_WINDOW:
+        seen.popleft()
+    if len(seen) >= RATE_LIMIT:
+        wait = max(1, int(RATE_WINDOW - (now - seen[0])) + 1)
+        raise HTTPException(429, f"too many requests, retry in {wait} s", headers={"Retry-After": str(wait)})
+    seen.append(now)
+
+
+def _fallback(text, why):
+    notice = f"{why}, so this was read by a simple pattern reader. Check every value."
+    return {**regex_reader.extract(text), "notice": notice}
+
+
 def _run_extract(**kwargs):
     try:
         return extract(**kwargs)
@@ -120,9 +144,13 @@ def _run_extract(**kwargs):
         raise HTTPException(503, "Reading your own offer needs a GEMINI_API_KEY. "
                                  "The sample offers work without one.") from None
     except vision.Busy as exc:
+        if kwargs.get("text") is not None:
+            return _fallback(kwargs["text"], "The model is busy")
         raise HTTPException(503, f"The reader is busy, retry in {exc.retry_after} s.",
                             headers={"Retry-After": str(exc.retry_after)}) from None
     except vision.ModelError:
+        if kwargs.get("text") is not None:
+            return _fallback(kwargs["text"], "The model could not be reached")
         raise HTTPException(503, "The offer could not be read just now. Try again, "
                                  "or use a sample offer.") from None
 
@@ -155,6 +183,7 @@ async def _read_form(request):
 
 @app.post("/api/extract")
 async def api_extract(request: Request):
+    _limit(request)
     form = await _read_form(request)
     text, upload = form.get("text"), form.get("file")
     has_text = isinstance(text, str) and text != ""
@@ -207,7 +236,8 @@ class Precheck(BaseModel):
 
 
 @app.post("/api/precheck")
-def api_precheck(body: Precheck):
+def api_precheck(body: Precheck, request: Request):
+    _limit(request)
     if (body.text is None) == (body.sample_id is None):
         raise HTTPException(400, "send either text or sample_id")
     if body.sample_id is not None:
