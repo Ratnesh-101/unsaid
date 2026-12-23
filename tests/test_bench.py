@@ -280,8 +280,9 @@ def test_checks_sign_test_and_table():
 
 
 @pytest.mark.parametrize("name, start, end", [
-    ("README.md", "#### 200 synthetic cases (regex", "## Limitations"),
-    ("DEVPOST.md", "## Benchmark results", "## What's next"),
+    ("docs/benchmark.md", "#### 200 synthetic cases (regex", "## Two-question lookahead"),
+    ("README.md", "## Evaluation", "## Limitations"),
+    ("DEVPOST.md", "## Results against baselines", "## Limitations and risks"),
 ])
 def test_published_benchmark_rows_match_the_results_files(name, start, end):
     results = "".join(p.read_text(encoding="utf-8") for p in sorted((run.ROOT / "results").rglob("*.md")))
