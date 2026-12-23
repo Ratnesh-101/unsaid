@@ -547,10 +547,30 @@ function renderChange(was, now) {
   announce(note + ' Before: ' + verdictLabel(was) + '. Now: ' + verdictLabel(now) + '.');
 }
 
-function showCosts() {
-  const box = $('bars').parentElement;
-  const { top, bottom } = box.getBoundingClientRect();
-  if (top < 0 || bottom > window.innerHeight) box.scrollIntoView({ block: 'start' });
+// how the tested cases divide between the two choices, before and after the last answer
+function sides(r) {
+  const n = r.n_scenarios, now = Math.round(r.share_pay_now * n), plan = Math.round(r.share_plan * n);
+  return { n, now, plan, tie: n - now - plan };
+}
+
+function renderSplit(r, before) {
+  const box = $('split');
+  box.textContent = '';
+  if (!num(r.share_pay_now) || !num(r.share_plan) || r.n_scenarios < 2) return;
+  const c = sides(r);
+  const words = x => 'paying now ' + x.now + ', plan ' + x.plan + (x.tie ? ', no difference ' + x.tie : '') + ' of ' + x.n;
+  const width = v => (v / c.n * 100) + '%';
+  box.append(h('p', { class: 'split-count' }, 'Cheaper in: ', h('strong', {}, words(c))),
+    s('svg', { 'aria-hidden': 'true', focusable: 'false' },
+      s('rect', { x: 0, y: 1, height: 12, width: width(c.now), fill: '#17150f' }),
+      s('rect', { x: width(c.now + c.tie), y: 1, height: 12, width: width(c.plan), fill: '#fffdf7', stroke: '#17150f', 'stroke-width': 1.5 })),
+    h('p', { class: 'split-note' }, 'Share of assumed cases, not a probability.' + (before && before.n_scenarios > 1 ? ' Before this answer: ' + words(sides(before)) + '.' : '')));
+}
+
+// keep the verdict, the split and the next question on screen together
+function showVerdict() {
+  const { top, bottom } = $('headline').getBoundingClientRect();
+  if (top < 0 || bottom > window.innerHeight / 2) $('headline').scrollIntoView({ block: 'start' });
 }
 
 async function answer(term, value) {
@@ -569,7 +589,8 @@ async function answer(term, value) {
   if (control) describeSlot(term);
   $('q-title').focus({ preventScroll: true });
   renderChange(before, state.result);
-  showCosts();
+  renderSplit(state.result, before);
+  showVerdict();
 }
 
 function renderAnswered() {
@@ -592,7 +613,7 @@ function renderAnswered() {
           const outcome = await calculate();
           if (outcome === true) {
             $('q-title').focus({ preventScroll: true });
-            showCosts();
+            showVerdict();
           } else if (outcome === false) {
             state.answers[term] = previous;
             if (control) { control.value = toInput(term, previous); describeSlot(term); }
@@ -621,6 +642,7 @@ function renderResult() {
   } else {
     warnings.hidden = true;
   }
+  renderSplit(r);
   renderBreakEven(r);
   renderBars(r);
   renderQuestion(r);

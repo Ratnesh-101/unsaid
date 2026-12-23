@@ -264,7 +264,8 @@ def evaluate(offer, known=None, overrides=None, points=5):
     verdict = _verdict(advantages)
     if underpaid or overpaid:
         verdict = "cant_tell"
-    result = {"verdict": verdict, "implied_rate": implied_rate, "share_pay_now": sum(a > TOLERANCE for a in advantages) / len(advantages)}
+    result = {"verdict": verdict, "implied_rate": implied_rate, "share_pay_now": sum(a > TOLERANCE for a in advantages) / len(advantages),
+              "share_plan": sum(a < -TOLERANCE for a in advantages) / len(advantages)}
     for label, field in (("advantage", "advantage"), ("charges", "charges"), ("discount", "discount"),
                          ("cost", "total_cost"), ("apr", "apr"), ("break_even", "break_even")):
         result[f"{label}_min"], result[f"{label}_max"] = span(field)
