@@ -20,3 +20,11 @@ jobs:
       - name: Committed benchmark results are reproduced exactly
         if: runner.os == 'Linux'
         run: git diff --exit-code -- bench/results
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t unsaid .
+      - run: |
+          docker run -d -p 10000:10000 unsaid
+          curl --retry 20 --retry-delay 1 --retry-all-errors -fsS http://127.0.0.1:10000/api/samples
