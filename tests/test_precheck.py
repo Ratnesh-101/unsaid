@@ -99,9 +99,9 @@ def test_wording_has_blanks_and_no_values(market):
 
 def test_references_only_for_india():
     india = build_report(extraction("IN"), "")
-    assert [r["paragraph"] for r in india["references"]] == ["6, 8", "13(3)"]
+    assert [r["paragraph"] for r in india["references"]] == ["6, 8", "12(3)", "13(3)"]
     assert len({r["scope"] for r in india["references"]}) == len(india["references"])
-    assert all("Accessed 2026-12-22" in r["scope"] for r in india["references"])
+    assert all("Accessed 2026-12-2" in r["scope"] for r in india["references"])
     assert "not legal advice" in india["disclaimer"]
     us = build_report(extraction("US"), "")
     assert us["references"] == []

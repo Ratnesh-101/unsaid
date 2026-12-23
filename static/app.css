@@ -23,6 +23,7 @@ body {
 }
 a { color: var(--blue); }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.blank :focus-visible { outline-offset: 0; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: 8px; top: 8px; z-index: 5; background: var(--sheet); padding: 8px 12px; }
@@ -40,15 +41,23 @@ footer { max-width: 1120px; margin: 0 auto; padding: 16px; border-top: 3px doubl
 
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; min-height: 44px; border: 2px solid var(--ink); background: var(--sheet); padding: 6px 14px; border-radius: 2px; }
-button:hover:not(:disabled, [aria-disabled="true"]) { background: var(--mark); }
+@media (hover: hover) {
+  button:hover:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]) { background: var(--mark); }
+}
 button:disabled, button[aria-disabled="true"] { cursor: not-allowed; border-style: dashed; color: var(--muted); }
 button.primary { background: var(--ink); color: var(--sheet); font-weight: 700; width: 100%; margin-top: 16px; }
-button.primary:hover:not(:disabled) { background: var(--blue); }
+@media (hover: hover) {
+  button.primary:hover:not(:disabled) { background: var(--blue); }
+}
 button.primary:disabled { background: var(--sheet); color: var(--muted); }
 button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
 button[aria-pressed="true"]::before { content: "✓ "; }
 input, select, textarea { border: 2px solid var(--rule); background: var(--sheet); border-radius: 2px; padding: 8px; min-height: 44px; width: 100%; }
 
+.top nav a, .picker > a, .quick p a { display: inline-block; padding: 10px 0; }
+.quick p:has(a) { margin: 0; }
+.top nav a { margin: -8px 0; }
+.picker > a { margin: -4px 0; }
 .picker { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 16px; }
 .samples { display: flex; flex-wrap: wrap; gap: 8px; }
 .samples button { font-size: .9rem; }
@@ -99,7 +108,7 @@ mark { background: transparent; color: inherit; border-bottom: 3px solid var(--b
 .quick ul { display: flex; flex-wrap: wrap; gap: 0 16px; list-style: none; margin: 0; padding: 0; }
 .quick p { margin: 4px 0; }
 .quick button.primary { margin-top: 4px; }
-.num { display: inline; min-height: 0; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; background: transparent; padding: 2px 1px; font: 700 .95em var(--mono); white-space: nowrap; }
+.num { display: inline-block; min-width: 24px; min-height: 24px; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; background: transparent; padding: 2px 1px; font: 700 .95em var(--mono); white-space: nowrap; }
 .numdemo { border-bottom: 2px solid var(--ink); font-weight: 700; }
 .hint { margin: 0 0 12px; font-size: .82rem; color: var(--muted); }
 .breakeven { border: 2px solid var(--ink); background: var(--mark); padding: 12px; margin: 0 0 16px; }
@@ -140,6 +149,7 @@ summary { cursor: pointer; padding: 12px 0; font-weight: 700; }
 .range legend { font-weight: 700; padding: 0; }
 .range .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .range p { margin: 4px 0; font-size: .8rem; color: var(--muted); }
+.range .field-error { color: var(--red); font-size: .85rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
 .own { margin-top: 40px; border-top: 3px double var(--ink); }
@@ -183,6 +193,9 @@ th, td { border-bottom: 1px dotted var(--rule); padding: 4px 8px; text-align: ri
   body { background: #fff; }
   .top nav, .skip, #pre-form, .lede, h1, button, #status { display: none !important; }
   .top { display: none !important; }
+  .picker, .hint, #own, #question, #waiting, #quick a { display: none !important; }
+  .num { display: inline !important; }
+  .swatch { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .report { border: 0; padding: 0; margin: 0; }
   .report:focus, .report:focus-visible { outline: none; }
   .report .term, .report section > div { break-inside: avoid; }

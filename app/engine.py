@@ -66,11 +66,11 @@ def india_schedule(price, months, fee, annual_rate):
     r = _nonnegative(annual_rate, "annual_rate") / 12
 
     emi = price / months
-    # expm1/log1p keep the annuity factor accurate for very small rates
-    balance = price if r == 0 else emi * -math.expm1(-months * math.log1p(r)) / r
-    opening_balance = balance
     rows = []
     for month in range(1, months + 1):
+        left = months - month + 1
+        # closed form each month: expm1/log1p stay accurate for very small rates, and errors do not build up at high ones
+        balance = emi * left if r == 0 else emi * -math.expm1(-left * math.log1p(r)) / r
         interest = balance * r
         principal = emi - interest
         gst = GST * interest
@@ -84,13 +84,12 @@ def india_schedule(price, months, fee, annual_rate):
             "fee_with_gst": fee_with_gst,
             "outflow": emi + gst + fee_with_gst,
         })
-        balance -= principal
 
     outflows = [row["outflow"] for row in rows]
     total = sum(outflows)
     return {
         "emi": emi,
-        "opening_balance": opening_balance,
+        "opening_balance": rows[0]["balance_start"],
         "rows": rows,
         "outflows": outflows,
         "total_outflow": total,

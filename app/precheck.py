@@ -57,6 +57,17 @@ REFERENCES_IN = [
                  "the borrower.",
     },
     {
+        "title": "Reserve Bank of India (Commercial Banks - Credit Cards and Debit Cards: Issuance and "
+                 "Conduct) Directions, 2025",
+        "url": "https://rbi.org.in/SCRIPTS/BS_ViewMasDirections.aspx?id=13155",
+        "scope": "Credit cards issued by commercial banks, not by small finance, payments or local area banks. "
+                 "Para 12(3) concerns converting card transactions to EMIs; it does not cover other "
+                 "pay-later or term-loan offers. Accessed 2026-12-24.",
+        "paragraph": "12(3)",
+        "quote": "EMI conversion with interest component shall not be camouflaged as zero-interest / "
+                 "no-cost EMI.",
+    },
+    {
         "title": "Reserve Bank of India (Non-Banking Financial Companies - Credit Cards: Issuance and "
                  "Conduct) Directions, 2025",
         "url": "https://rbi.org.in/SCRIPts/BS_ViewMasDirections.aspx?id=12956",

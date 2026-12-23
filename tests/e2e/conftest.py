@@ -1,5 +1,6 @@
 """End-to-end fixtures: boots the FastAPI app (app.main:app) under uvicorn
-and drives it with Playwright against headless Microsoft Edge (msedge)."""
+and drives it with Playwright against headless Microsoft Edge (msedge),
+or Playwright's own Chromium when Edge is missing."""
 
 from __future__ import annotations
 
@@ -125,12 +126,15 @@ def server_url() -> Iterator[str]:
 
 @pytest.fixture(scope='session')
 def browser() -> Iterator[Browser]:
-    """A single headless msedge browser shared by the whole test session."""
+    """A single headless browser (msedge, else Chromium) shared by the whole test session."""
     with sync_playwright() as p:
         try:
             instance = p.chromium.launch(channel='msedge', headless=True)
-        except Exception as exc:
-            pytest.skip(f'msedge browser unavailable: {exc}')
+        except Exception:
+            try:
+                instance = p.chromium.launch(headless=True)
+            except Exception as exc:
+                pytest.skip(f'neither msedge nor Playwright Chromium is available: {exc}')
         try:
             yield instance
         finally:

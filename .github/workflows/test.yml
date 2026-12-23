@@ -15,3 +15,8 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m pytest
       - run: python -m bench.run
+      - run: python -m bench.run --model --n 72
+      - run: python -m bench.run --seed 20261301 --out bench/results/seed_20261301
+      - name: Committed benchmark results are reproduced exactly
+        if: runner.os == 'Linux'
+        run: git diff --exit-code -- bench/results

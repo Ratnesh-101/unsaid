@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from bench import baselines, realset, run, synthetic
+from bench import baselines, checks, realset, run, synthetic
 
 
 def test_offer_files_have_expected_slot_counts():
@@ -205,3 +205,87 @@ def test_main_reports_all_accuracy_sections(tmp_path, monkeypatch):
     assert "forced-choice accuracy" in text
     assert "accuracy (all)" in text
     assert "accuracy when decided" in text
+
+
+def _filled_offer(**changes):
+    offer = {"id": "dev-01", "market": "IN", "url": "u", "source_title": "s", "offer_date": "2026-12-01",
+             "collected_on": "2026-12-24", "checked_by": "a", "checked_on": "2026-12-24",
+             "ad_text": "Phone for ₹60,000.\nBank rate 16% p.a.",
+             "fields": {n: {"status": "missing", "value": None, "snippet": None} for n in run.FIELDS["IN"]}}
+    offer["fields"]["price"] = {"status": "stated", "value": 60000, "snippet": "₹60,000"}
+    offer["fields"].update(changes)
+    return offer
+
+
+@pytest.mark.parametrize("field, value, snippet, message", [
+    ("bank_rate", 16, "16% p.a.", "fraction"),
+    ("price", "60000", "₹60,000", "number"),
+    ("price", 60000, "₹60,000 only", "not in ad_text"),
+])
+def test_wrongly_typed_offer_values_are_rejected(field, value, snippet, message):
+    assert realset.problems(_filled_offer(bank_rate={"status": "stated", "value": 0.16, "snippet": "16%  p.a."})) == []
+    out = realset.problems(_filled_offer(**{field: {"status": "stated", "value": value, "snippet": snippet}}))
+    assert len(out) == 1 and message in out[0]
+
+
+def test_missing_offer_value_must_be_empty():
+    assert realset.problems(_filled_offer(fee={"status": "missing", "value": 0, "snippet": None}))
+
+
+def _closed_form(case):
+    """Cost and decision from closed forms, written without app.engine."""
+    p, n, t = case["price"], case["months"], case["true"]
+    alt = t["alt_rate"] / 12
+    if case["market"] == "IN":
+        r = t["bank_rate"] / 12
+        left = [p / n * (1 - (1 + r) ** -(n - k)) / r for k in range(n)]
+        flows = [p / n + 0.18 * r * b for b in left]
+        flows[0] += 1.18 * t["fee"]
+        cost = 0.18 * (p - left[0]) + 1.18 * t["fee"]
+    else:
+        m, cost, flows = t["monthly_payment"], t["fee"], [p / n] * n
+        if t["interest_type"] == "deferred":
+            interest = t["apr"] / 12 * (n * p - m * n * (n - 1) / 2) if m * n < p - 0.01 * n else 0
+            cost += interest
+            flows = [m] * n
+            flows[-1] += p - m * n + interest
+        flows[0] += t["fee"]
+    advantage = sum(f / (1 + alt) ** (k + 1) for k, f in enumerate(flows)) - (p - t["cash_discount"])
+    return cost + t["cash_discount"], "pay_now" if advantage > 0.005 else "plan" if advantage < -0.005 else "same"
+
+
+@pytest.mark.parametrize("seed", [synthetic.SEED, 20261301])
+def test_ground_truth_matches_an_independent_calculation(seed):
+    for case in synthetic.generate(200, seed):
+        cost, decision = _closed_form(case)
+        assert case["truth"]["total_cost"] == pytest.approx(cost, abs=1e-6), case["id"]
+        assert case["truth"]["decision"] == decision, case["id"]
+
+
+def test_point_policy_with_answers_drops_a_payment_unused_under_waived_interest():
+    case = {"id": "x", "market": "US", "price": 1000.0, "months": 10}
+    terms = {"apr": None, "interest_type": None, "fee": None, "monthly_payment": 50.0, "cash_discount": None}
+    ev = run.Evaluator()
+    assert run.point_policy(case, terms, "zero", ev)["verdict"] == "cant_tell"
+    assert run.point_policy(case, terms, "zero", ev, {})["verdict"] == "plan"
+    assert run.point_policy(case, terms, "zero", ev, {"cash_discount": 900.0})["verdict"] == "pay_now"
+
+
+def test_checks_sign_test_and_table():
+    assert checks.sign_test(0, 0) == 1.0
+    assert checks.sign_test(3, 0) == pytest.approx(0.25)
+    cases = synthetic.generate(4)
+    text = "\n".join(checks.compare(cases, {c["id"]: baselines.regex_extract(c["ad_text"], c["market"]) for c in cases}))
+    assert "always answer pay_now" in text and "of 4" in text
+
+
+@pytest.mark.parametrize("name, start, end", [
+    ("README.md", "#### 200 synthetic cases (regex", "## Limitations"),
+    ("DEVPOST.md", "## Benchmark results", "## What's next"),
+])
+def test_published_benchmark_rows_match_the_results_files(name, start, end):
+    results = "".join(p.read_text(encoding="utf-8") for p in sorted((run.ROOT / "results").rglob("*.md")))
+    text = (run.ROOT.parent / name).read_text(encoding="utf-8")
+    rows = [line.replace("ours (model)", "ours") for line in text[text.index(start):text.index(end)].splitlines()
+            if line.startswith("| ") and any(ch.isdigit() for ch in line.replace("F1", ""))]
+    assert rows and [r for r in rows if r not in results] == []

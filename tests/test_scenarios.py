@@ -240,3 +240,21 @@ def test_waived_overpayment_is_not_called_free():
 def test_stated_instalment_above_price_keeps_gst_on_interest():
     r = scenarios.evaluate(offer(IN, monthly_payment=10001.5, bank_rate=0.15, fee=0, cash_discount=0), {"alt_rate": 0.02})
     assert r["charges_min"] > 400 and r["verdict"] == "pay_now"
+
+
+@pytest.mark.parametrize("rate", [0.0975, 0.17, 0.25, 0.4])
+def test_stated_instalments_above_price_repay_the_loan(rate):
+    r = scenarios.evaluate(offer(IN, monthly_payment=10500, bank_rate=rate, fee=0, cash_discount=0), {"alt_rate": 0.06})
+    last = r["example_flows"]["mid"]["rows"][-1]
+    left = last["balance_end"] if "balance_end" in last else last["balance_start"] - last["principal"]
+    assert left == pytest.approx(0, abs=0.01)
+    lent = min(60000, sum(10500 / (1 + rate / 12) ** t for t in range(1, 7)))
+    if lent < 60000:
+        assert r["charges_min"] == pytest.approx(3000 + 0.18 * (63000 - lent))
+
+
+def test_cents_left_by_rounded_payments_are_flagged():
+    base = dict(interest_type="deferred", apr=0.2999, fee=0, cash_discount=0)
+    r = scenarios.evaluate(offer({**US, "price": 1000}, monthly_payment=83.33, **base), {"alt_rate": 0})
+    assert any("leave 0.04 unpaid" in w for w in r["warnings"])
+    assert scenarios.evaluate(offer(US, monthly_payment=100, **base), {"alt_rate": 0})["warnings"] == []

@@ -142,8 +142,14 @@ class Evaluator:
         return self.cache[key]
 
 
-def point_policy(case, terms, fill, ev):
-    """Fill every unstated term with one number; the user's alternative is the mean of the three midpoints."""
+def point_policy(case, terms, fill, ev, known=None):
+    """Fill every unstated term with one number; the user's alternative is the mean of the three midpoints.
+    known holds answers already given, so a point baseline can also be scored after a question. Passing it
+    (even empty) also drops a payment that cannot matter under waived interest: the engine answers
+    "can't tell" when such a payment does not clear the price, which costs the baselines a verdict.
+    The committed results were made without this."""
+    drop_payment, known = known is not None, known or {}
+    terms = {**terms, **{k: v for k, v in known.items() if k != "alt_choice"}}
     merged = assumptions.merged(case["market"], None)
     mid = lambda name: (merged[name]["low"] + merged[name]["high"]) / 2
     price, months = case["price"], case["months"]
@@ -161,7 +167,10 @@ def point_policy(case, terms, fill, ev):
             filled[name] = 0.0
         else:
             filled[name] = mid(name) * price if merged[name]["unit"] == "fraction_of_price" else mid(name)
-    alt = sum(mid(n) for n in ("alt_savings", "alt_borrow", "alt_card")) / 3
+    alts = [f"alt_{known['alt_choice']}"] if "alt_choice" in known else ["alt_savings", "alt_borrow", "alt_card"]
+    alt = sum(mid(n) for n in alts) / len(alts)
+    if drop_payment and filled.get("interest_type") == "waived":
+        filled.pop("monthly_payment", None)
     r = ev(case, filled, {"alt_choice": "borrow", "alt_rate": alt})
     return {"verdict": r["verdict"], "cost": (r["cost_min"] + r["cost_max"]) / 2}
 

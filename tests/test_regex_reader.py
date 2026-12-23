@@ -209,3 +209,48 @@ def test_unrelated_values_are_not_stated(text, name):
 ])
 def test_plan_length_still_stated(text):
     assert extract(text)["fields"]["months"]["value"] == 12
+
+
+@pytest.mark.parametrize("text,name", [
+    ("TV $700. 6 months. No fees on orders over $1,000.", "fee"),
+    ("TV $900, 12 months. No plan fee for Gold members.", "fee"),
+    ("Dresser $600, 6 months. Save $50 on delivery.", "cash_discount"),
+    ("Dishwasher $750 (save $150). 12 months special financing.", "cash_discount"),
+    ("Phone \u20b930,000, 6 months EMI. Home loans at interest rate 8.5% p.a.", "bank_rate"),
+    ("TV \u20b930,000, 6 months EMI. Overdue interest charged at 36% p.a.", "bank_rate"),
+    ("Couch $1,500, 24 months. Cash advance APR 31.49%.", "apr"),
+    ("$1,500 couch, 12 months. Interest is waived. Miss a payment and the full interest is added.", "interest_type"),
+    ("6 months no-cost EMI on carts above \u20b910,000.", "price"),
+    ("6 months no-cost EMI. Free \u20b95,000 gift card.", "price"),
+    ("Credit line of $5,000. 0% for 12 months.", "price"),
+    ("Just \u20b999 a day! 12 months EMI.", "price"),
+    ("Kitchen $8,000. Delivery in 2 months.", "months"),
+    ("Refurbished phone, 8 months old, \u20b918,000.", "months"),
+    ("Offer valid 3 months. AC \u20b940,000.", "months"),
+    ("Subscription is $20/month. Freezer $500, 10 months.", "monthly_payment"),
+])
+def test_other_amounts_and_conditions_are_not_stated(text, name):
+    assert extract(text)["fields"][name]["status"] != "stated"
+
+
+@pytest.mark.parametrize("text,name", [
+    ("Laptop \u20b960,000, 9 months. Processing fee 2% of the loan amount.", "fee"),
+    ("Sofa \u20b945,000, 6 months. \u20b9299 processing fee applies.", "fee"),
+    ("Phone \u20b940,000, 12 months EMI, interest 1.33% per month.", "bank_rate"),
+    ("Sofa $3,600, pay over 3 years.", "months"),
+    ("TV \u20b928,990 in 9 no-cost EMIs.", "months"),
+    ("Recliner $1,099. Minimum payments required.", "monthly_payment"),
+    ("Sofa \u00a3999, 24 months.", "price"),
+])
+def test_mentioned_but_unread_terms_are_unclear_not_missing(text, name):
+    assert extract(text)["fields"][name]["status"] == "ambiguous"
+
+
+@pytest.mark.parametrize("text,name,value", [
+    ("Fridge Rs. 32,490/-, 6 months. Processing fee: Nil.", "fee", 0),
+    ("Own it at \u20b92,499/month for 12 months.", "monthly_payment", 2499),
+    ("Course \u20b954,000 on 6 EMIs of \u20b99,000.", "monthly_payment", 9000),
+    ("Pay in full today and save $80. Grill $1,000, 10 months.", "cash_discount", 80),
+])
+def test_plain_wording_is_stated(text, name, value):
+    assert extract(text)["fields"][name]["value"] == value

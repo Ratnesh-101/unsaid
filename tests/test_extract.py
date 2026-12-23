@@ -346,3 +346,21 @@ def test_billed_unless_cleared_is_deferred_not_waived():
     assert _one("interest_type", "deferred", line) == "stated"
     assert _one("interest_type", "waived", "0% APR for 12 months", "0% APR for 12 months\n" + line) == "ambiguous"
     assert _one("months", 12, "12") == "stated"
+
+
+@pytest.mark.parametrize("text,value,snippet,status", [
+    ("Bike at \u20b91.5 lakh, 12 months", 1.5, "\u20b91.5", "ambiguous"),
+    ("TV at \u20b91,499 today", 1, "\u20b91", "ambiguous"),
+    ("TV at \u20b91,499 today", 499, "499", "ambiguous"),
+    ("Bike at \u20b91.5 lakh, 12 months", 150000, "\u20b91.5 lakh", "stated"),
+    ("TV was \u20b91,499, now \u20b91, today", 1, "\u20b91", "stated"),
+])
+def test_snippet_must_not_cut_a_number(text, value, snippet, status):
+    raw = {"market": "IN", "fields": {"price": {"status": "stated", "value": value, "snippet": snippet}}}
+    assert ex.validate(raw, text)["fields"]["price"]["status"] == status
+
+
+def test_zero_percent_per_annum_for_a_period_is_not_the_bank_rate():
+    text = "Phone \u20b930,000. Interest 0% p.a. for 6 months."
+    raw = {"market": "IN", "fields": {"bank_rate": {"status": "stated", "value": 0, "snippet": "Interest 0% p.a."}}}
+    assert ex.validate(raw, text)["fields"]["bank_rate"]["status"] == "ambiguous"

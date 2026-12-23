@@ -25,6 +25,10 @@ def is_empty(offer):
     return not any(offer.get(k) for k in META) and not any(f["status"] for f in offer["fields"].values())
 
 
+def _squash(text):
+    return " ".join(text.split())
+
+
 def problems(offer):
     out = [f"{k} is empty" for k in META if not offer.get(k)]
     if set(offer["fields"]) != set(FIELDS[offer["market"]]):
@@ -32,8 +36,21 @@ def problems(offer):
     for name, f in offer["fields"].items():
         if f["status"] not in STATUSES:
             out.append(f"{name}: status must be stated, missing or ambiguous")
-        elif f["status"] == "stated" and (f["value"] is None or not f["snippet"]):
+        elif f["status"] != "stated":
+            if f["value"] is not None:
+                out.append(f"{name}: only a stated term has a value")
+        elif f["value"] is None or not f["snippet"]:
             out.append(f"{name}: stated needs a value and a snippet")
+        else:
+            if _squash(f["snippet"]) not in _squash(offer.get("ad_text") or ""):
+                out.append(f"{name}: the snippet is not in ad_text")
+            if name == "interest_type":
+                if f["value"] not in ("deferred", "waived"):
+                    out.append(f"{name}: value must be deferred or waived")
+            elif isinstance(f["value"], bool) or not isinstance(f["value"], (int, float)):
+                out.append(f"{name}: value must be a number, without quotes")
+            elif name in ("apr", "bank_rate") and not 0 <= f["value"] <= 1:
+                out.append(f"{name}: value must be a fraction (16% is 0.16)")
     return out
 
 

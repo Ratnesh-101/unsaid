@@ -11,13 +11,13 @@ A shopper choosing between paying now and a "0%" plan is rarely shown the fee, t
 ## Data sources
 
 - Assumption ranges in `data/assumptions.v1.json`, each with a source link, access date and status (some are only partly sourced or unverified).
-- Two Reserve Bank of India pages, cited with paragraph numbers and scope notes, for Indian offers in the pre-publish check.
+- Three Reserve Bank of India pages, cited with paragraph numbers and scope notes, for Indian offers in the pre-publish check.
 - Fictional sample offers and a seeded synthetic stress set. No real offers have been hand-checked yet and no personal data is used.
 
 ## AI methods and key design choices
 
 - A hosted vision-language model (Google Gemini, `gemini-3.5-flash-lite`) only reads terms. It never calculates.
-- Every stated value must appear in the quoted snippet; conditional-interest wording anywhere in the ad blocks "waived"; unsure means ambiguous.
+- Every stated value must appear in the quoted snippet, and for pasted text the snippet must appear in the ad (a screenshot has no text to check against); conditional-interest wording anywhere in the ad blocks "waived"; unsure means ambiguous.
 - All money maths is plain Python. The question picker works over an equal-weight grid of the unknowns, and says so.
 - The app says "can't tell" when the scenarios disagree, and never says what you should do.
 
@@ -34,7 +34,7 @@ AI tools were also used to help write the code and text of this project.
 - **Shows the blanks.** The fine print view lists the terms the ad does not state, with blank-filled wording you could check against a lender's terms.
 - **Asks one question.** The picker targets decision error first: it chooses the unknown term whose answer most reduces expected decision error, `min(p, 1 - p)`, across the scenario grid, breaking ties by extra-cost range narrowing, and asks about that one.
 - **Says when paying now is cheaper.** It compares the plan's present value with the cash price for each combination of assumed values, and reports a verdict: pay now, the plan, the same, or "can't tell" when the scenarios disagree.
-- **Pre-publish check.** `/precheck` takes offer copy from a business, lists the cost terms it does not state, gives an assumed cost range for each, and suggests wording with blanks. For Indian offers it cites two RBI documents with paragraph numbers and scope notes. It is not legal advice and says so on the page.
+- **Pre-publish check.** `/precheck` takes offer copy from a business, lists the cost terms it does not state, gives an assumed cost range for each, and suggests wording with blanks. For Indian offers it cites three RBI documents with paragraph numbers and scope notes. It is not legal advice and says so on the page.
 
 ## How we built it
 
@@ -42,7 +42,7 @@ AI tools were also used to help write the code and text of this project.
 - **Scenario grid.** `app/scenarios.py` enumerates evenly spaced values for each unknown term, using the ranges in `data/assumptions.v1.json`, and weights every combination equally. The output is labelled as weighting, not probability.
 - **Validation.** Model output is checked against a schema, snippets must appear in the pasted text, out-of-range values are dropped, and a discount at or above the price is marked ambiguous.
 - **Web layer.** FastAPI in `app/main.py`, with plain HTML, CSS, JavaScript and inline SVG in `static/`. No frontend framework and no database.
-- **Tests.** pytest suites in `tests/` cover the engine, scenarios, extraction, API and benchmark code. Test result: `356 passed` with the browser tests (`requirements-dev.txt` and Edge); without them the browser tests are skipped. GitHub Actions runs the other tests and the offline benchmark on Linux, macOS and Windows. Without a model key, pasted text is read by a simple pattern reader; check every value.
+- **Tests.** pytest suites in `tests/` cover the engine, scenarios, extraction, API and benchmark code. Test result: `412 passed` on Linux, including the browser tests. GitHub Actions runs the other tests and the offline benchmark on Linux, macOS and Windows. Without a model key, pasted text is read by a simple pattern reader. It is not the regex parser scored below and its accuracy has not been measured; check every value.
 - **Benchmark harness.** `bench/` compares the extractor, a regex parser and simple baselines on a synthetic set, and saves direct model replies under `bench/saved/direct`.
 
 ## Challenges
@@ -87,7 +87,22 @@ AI tools were also used to help write the code and text of this project.
 
 The 200-case runs with regex extraction are in `bench/results/results.md` and `bench/results/seed_20261301/results.md`. On the first of these, our accuracy when decided was 96.3%, so a definite verdict can be wrong when a true value lies outside the assumed range.
 
+**Stricter checks** (`python -m bench.checks`, details in the README).
+- If a midpoint guess gets the answer to our question too, our lead over it is within noise. Always asking what the buyer would do with the money also does about as well as our question picker. What the grid adds is a range and the option to say "can't tell".
+- After all useful questions, the app gave a definite verdict in 229 of 400 synthetic cases (two seeds, regex extraction), and 4 of those were false.
+- "Model asked directly" got no assumption ranges and no follow-up question, so its wrong rate is not a fair measure of that model.
+
 **Not measured:** extraction or decisions on real offers. The development set has 0 of 25 slots filled and the held-out set has not been read. The model extractor and the model asked directly were not run on the 200-case sets.
+
+## Limitations and risks
+
+- **It can be wrong.** A definite verdict can be false when a true value lies outside the assumed range. Only 5 of the 13 ranges are fully sourced, each from one lender or program.
+- **It can misread an offer,** especially a screenshot, or without a model key. The user confirms every term before any result.
+- **The schedules are simplified.** Late payments, penalty rates and early closure are not modelled, and US deferred interest is likely understated.
+- **Privacy.** With a model key set, pasted text and images go to Google's Gemini API. Unpublished offer copy should not be pasted there without permission.
+- **What to verify before acting:** the pay-today price, the fee and its tax, the lender's rate, whether interest is deferred or waived, and the lender's full terms.
+
+This is education, not financial or legal advice.
 
 ## What's next
 
@@ -98,6 +113,10 @@ The 200-case runs with regex extraction are in `bench/results/results.md` and `b
 ## Built with
 
 Python 3.13, FastAPI, plain HTML, CSS and JavaScript, inline SVG, pytest, and a hosted LLM API configured through an environment variable (see `.env.example`).
+
+## Attribution
+
+FastAPI, Uvicorn, python-multipart, HTTPX, pytest and Playwright (versions in `requirements.txt`, except Playwright); Google Gemini API; three Reserve Bank of India pages; lender and regulator pages linked in `data/assumptions.v1.json`. Sample offers and brands are invented. Licence: MIT.
 
 ## Venture case: pre-publish check
 

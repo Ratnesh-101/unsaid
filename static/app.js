@@ -118,6 +118,7 @@ function loadOffer(data, imageUrl) {
   $('quick-notice').hidden = !data.notice;
   state.offer = { market: data.market, fields: data.fields || {}, adText: data.ad_text, imageUrl };
   Object.assign(state, { answers: {}, skipped: new Set(), overrides: {}, result: null, baseline: null, scale: 0 });
+  announce('');
   $('output').hidden = true;
   $('waiting').hidden = false;
   $('confirm').disabled = false;
@@ -479,10 +480,12 @@ function renderQuestion(r) {
   const skipped = [...state.skipped];
   if (!q) {
     let text;
+    const unused = FIELDS[market()].filter(n => state.used.terms[n] === null && !(n in state.answers)).map(n => LABELS[n]);
+    const filled = unused.length ? 'Still blank, but not used in this calculation: ' + unused.join(', ') + '.' : 'Every blank is filled.';
     if (skipped.length) text = 'No more questions. The range stays as wide as what you don’t know: ' + skipped.map(t => LABELS[t] || t).join(', ') + '.';
-    else if (r.verdict === 'cant_tell' && !(r.unknowns || []).length) text = 'Every blank is filled, but the rate on your money is still a range, and the answer changes within it. Set low and high to your own rate under Assumed ranges below.';
+    else if (r.verdict === 'cant_tell' && !(r.unknowns || []).length) text = filled + ' The rate on your money is still a range, and the answer changes within it. Set low and high to your own rate under Assumed ranges below.';
     else if ((r.unknowns || []).length) text = 'No question left that would change the picture much.';
-    else text = 'Every blank is filled.';
+    else text = filled;
     box.append(h('h3', { id: 'q-title', tabindex: '-1' }, r.verdict === 'cant_tell' ? 'Can’t tell yet' : 'No more questions'), h('p', {}, text));
     if (skipped.length) box.append(h('button', {
       type: 'button', onclick: () => { state.skipped.clear(); renderQuestion(r); $('q-title').focus(); },
@@ -830,11 +833,11 @@ $('own-form').addEventListener('submit', async e => {
   if (!file && !text) { status.textContent = 'Paste some text or choose a screenshot first.'; return; }
   if (file) {
     if (file.type && !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      status.textContent = 'only PNG, JPEG or WebP images are accepted';
+      status.textContent = 'Only PNG, JPEG or WebP images are accepted.';
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      status.textContent = 'file is larger than 5 MB';
+      status.textContent = 'The file is larger than 5 MB.';
       return;
     }
   }
@@ -854,7 +857,7 @@ $('own-form').addEventListener('submit', async e => {
     $('f-price').focus({ preventScroll: true });
   } catch (err) {
     status.textContent = err.status === 503 && /GEMINI_API_KEY/.test(err.message)
-      ? 'Reading your own offer needs a model key on the server (' + err.message + '). The sample offers work without one.'
+      ? 'Reading a screenshot needs a model key (GEMINI_API_KEY) on the server. Paste the offer text instead, or use a sample offer.'
       : err.message;
   } finally {
     button.removeAttribute('aria-disabled');

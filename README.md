@@ -12,7 +12,7 @@ All offers shown are fictional.
 |---|---|---|
 | <img src="docs/screenshots/1-offer.png" width="240" alt="A fictional sofa ad with a confirm button"> | <img src="docs/screenshots/2-result.png" width="240" alt="Can't tell yet, with cost bars and one question"> | <img src="docs/screenshots/3-pasted-text-read.png" width="240" alt="Terms read from pasted text, for the user to confirm"> |
 
-A [recorded walkthrough](docs/demo.webm) of the sample flow can be remade with `python docs/make_demo.py`. Browser tests are in `tests/e2e`; install `requirements-dev.txt` to run them (they are skipped if Playwright or the Edge browser is missing).
+A [recorded walkthrough](docs/demo.webm) of the sample flow can be remade with `python docs/make_demo.py`. Browser tests are in `tests/e2e`; install `requirements-dev.txt` to run them (they are skipped if Playwright, or both Edge and Playwright's Chromium, are missing).
 
 ## Problem
 
@@ -43,9 +43,9 @@ macOS / Linux:
 python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt && .venv/bin/python -m uvicorn app.main:app
 ```
 
-Then open <http://127.0.0.1:8000>. The Windows line was tested on a copy of the project on Windows 11 with Python 3.13. GitHub Actions installs the requirements and runs the tests and the offline benchmark on Linux, macOS and Windows (browser tests skipped there). The macOS / Linux run line itself, which starts the server, has not been tried.
+Then open <http://127.0.0.1:8000>. The Windows line was tested on a copy of the project on Windows 11 with Python 3.13. GitHub Actions installs the requirements and runs the tests and the offline benchmark on Linux, macOS and Windows (browser tests skipped there). The macOS / Linux line was tested on a fresh copy on Linux with Python 3.13; it has not been tried on a Mac.
 
-Tests: `356 passed` with `requirements-dev.txt` and Edge; with only `requirements.txt` the browser tests are skipped.
+Tests: `412 passed` on Linux with `requirements-dev.txt` and Playwright's Chromium. The browser tests use Edge, or Chromium if Edge is missing, and are skipped when neither is installed.
 
 ```powershell
 .venv\Scripts\python -m pytest -q
@@ -62,7 +62,7 @@ On macOS / Linux use `.venv/bin/python -m pytest -q`.
 | Precheck on a sample offer | Precheck on your own copy with the model |
 | Pasted text and precheck, read by a simple pattern reader that marks anything unsure as ambiguous | |
 
-Without a key the pattern reader (`app/regex_reader.py`) reads only plain wording. Check every value it fills in.
+Without a key the pattern reader (`app/regex_reader.py`) reads only plain wording. It is not the regex parser scored in the benchmark, and its accuracy has not been measured. It can miss a term or misread an unusual ad, so check every value it fills in.
 
 ### Environment variables
 
@@ -118,7 +118,7 @@ flowchart LR
 
 There is no database and no account system.
 
-Each extracted term is marked `stated`, `missing` or `ambiguous`. For pasted text, a term counts as stated only if the model's quoted snippet appears word for word in the ad. For a screenshot there is no text to match against, so check those values yourself.
+Each extracted term is marked `stated`, `missing` or `ambiguous`. For pasted text, a term counts as stated only if the model's quoted snippet appears word for word in the ad. That check shows the words are in the ad, not that they describe that term. For a screenshot there is no text to match against. Check the values yourself in both cases.
 
 Privacy: when a model key is set, your own offer's text or image is sent to Google's Gemini API (the request sets `store: false`). Without a key, pasted text is read on the server by a pattern reader and is not sent to Google. Uploads are not stored.
 
@@ -145,11 +145,12 @@ The lower end of the US monthly payment range is capped at half the clearing pay
 
 ### Reserve Bank of India pages
 
-These appear only in the precheck report for Indian offers. Both were recorded as accessed on 2026-12-22.
+These appear only in the precheck report for Indian offers. The first and third were recorded as accessed on 2026-12-22, the second on 2026-12-24.
 
 | Page | What it is cited for | Scope and limits |
 |---|---|---|
 | [Key Facts Statement (KFS) for Loans & Advances, RBI/2024-25/18, April 15, 2024](https://rbi.org.in/scripts/NotificationUser.aspx?Id=12663&Mode=0) | Paras 6 and 8: APR includes all charges; charges not in the KFS cannot be levied without explicit consent | Retail and MSME term loans of the regulated entities it addresses, new loans sanctioned on or after October 1, 2024. Credit card receivables are exempt. It governs a pre-contract statement to borrowers, not advertising. Not checked: whether later Directions replaced or consolidated it |
+| [RBI (Commercial Banks - Credit Cards and Debit Cards: Issuance and Conduct) Directions, 2025, RBI/DOR/2025-26/155](https://rbi.org.in/SCRIPTS/BS_ViewMasDirections.aspx?id=13155) | Para 12(3): EMI conversion with an interest component is not to be camouflaged as zero-interest or no-cost EMI | Credit cards issued by commercial banks, not by small finance, payments or local area banks. It does not cover other pay-later or term-loan offers |
 | [RBI (Non-Banking Financial Companies - Credit Cards: Issuance and Conduct) Directions, 2025](https://rbi.org.in/SCRIPts/BS_ViewMasDirections.aspx?id=12956) | Para 13(3): EMI conversion with an interest component is not to be camouflaged as zero-interest or no-cost EMI | Credit cards issued by the NBFCs listed in para 3 (including HFCs), **not by banks**. It does not cover other pay-later or term-loan offers |
 
 No US legal references are given. The report does not decide whether any ad complies with any rule.
@@ -194,7 +195,7 @@ nominal APR = 12 * i, where sum of O_m / (1 + i)^m = P - D
 
 ### Grid and weighting
 
-- Each unstated money or rate term takes 5 evenly spaced values across its range (one value if the range is a single point).
+- Each unstated money or rate term takes 5 evenly spaced values across its range (one value if the range is a single point). An unstated US monthly payment also takes a sixth value, just short of clearing the balance.
 - Unstated interest type takes both `deferred` and `waived`.
 - The alternative use of money is savings, borrowing or a card balance, each at 3 evenly spaced rates. If you give your own rate, only that rate is used.
 - Every combination is weighted equally. **The shares are not probabilities.**
@@ -223,11 +224,35 @@ On macOS / Linux use `.venv/bin/python -m bench.run` and `.venv/bin/python -m be
 | `--out` | Write results to another folder |
 | `--heldout` | Also score the held-out real offers. Run once, after everything is frozen |
 
+`python -m bench.checks` prints the stricter comparisons below. It needs no key and writes no file.
+
 ### Results
 
 Copied from [`bench/results/results.md`](bench/results/results.md) (200 synthetic cases, seed 20261222, regex extraction), [`bench/results/results_model.md`](bench/results/results_model.md) (72 synthetic cases, seed 20261222, model extraction, written by the `--model --n 72` run) and [`bench/results/seed_20261301/results.md`](bench/results/seed_20261301/results.md) (200 synthetic cases, seed 20261301, regex extraction, a fresh-seed repeat).
 
 **These are synthetic cases only, not real-world accuracy.** Ground truth is our own engine applied to hidden true values, so the engine scores itself. The ad text is rendered from a few templates, which flatters parsers — the regex parser and the templates were written together. Cases counted as in range have true values inside the app's assumption ranges, so their coverage is by construction.
+
+The 72 cases are the first 72 of the same 200, so the two seed-20261222 runs are not independent; only seed 20261301 is a fresh sample. 95% Wilson intervals are in each results file. They cover sampling from our generator only, not real offers.
+
+#### Stricter checks
+
+From `python -m bench.checks`. Two things in the tables further down flatter us, and these rows correct them. Midpoint fill and `missing=0` answer with no question while we are shown after one, so here midpoint fill also gets the answer to our question. And when a point baseline assumes waived interest, a monthly payment that does not clear the price makes our engine return "can't tell" (28, 8 and 24 cases for `missing=0`; 11, 7 and 14 for midpoint fill, in the order of the columns), so here that payment is dropped. The committed results files keep the original scoring.
+
+| decision accuracy (95% Wilson interval) | 200, seed 20261222 | first 72 of those, model extraction | 200, seed 20261301 |
+|---|---|---|---|
+| always answer "pay now", no question | 56.5% (49.6 to 63.2) | 61.1% (49.6 to 71.5) | 57.5% (50.6 to 64.1) |
+| `missing=0`, no question | 48.5% (41.7 to 55.4) | 40.3% (29.7 to 51.8) | 46.0% (39.2 to 52.9) |
+| midpoint fill, no question | 65.5% (58.7 to 71.7) | 72.2% (61.0 to 81.2) | 63.5% (56.6 to 69.9) |
+| random question, forced choice (mean of 20 orders) | 69.5% | 73.2% | 71.7% |
+| midpoint fill given the answer to our question | 74.5% (68.0 to 80.0) | 83.3% (73.1 to 90.2) | 75.0% (68.6 to 80.5) |
+| always ask what the buyer would do with the money, forced choice | 78.0% (71.8 to 83.2) | 81.9% (71.5 to 89.1) | 79.5% (73.4 to 84.5) |
+| ours, one question, forced choice | 76.0% (69.6 to 81.4) | 87.5% (77.9 to 93.3) | 78.5% (72.3 to 83.6) |
+
+- **Our question picker is not shown to beat a fixed first question.** Always asking what the buyer would do with the money does about as well (exact McNemar p = 0.52, 0.22 and 0.84). It does better than a random question on average.
+- **Our grid is not shown to beat a midpoint guess that gets the same answer** (p = 0.71, 0.25 and 0.19). What the grid adds is a range and the option to say "can't tell".
+- **"Wrong 0.0%" at 0 or 1 question mostly means we did not answer.** After all useful questions we gave a definite verdict in 107, 43 and 122 cases, and 4, 0 and 0 of those were false (95% intervals 1.5% to 9.2%, 0.0% to 8.2% and 0.0% to 3.1%).
+- **Field F1 includes price and months**, which every ad states. Without them, in the 72-case run: ours 0.927, model asked directly 0.870, regex parser 0.856.
+- **"Model asked directly" is not a fair contest on decisions.** It gets no assumption ranges and no follow-up question, and the true decision depends on the buyer's alternative, which it is told is unknown. It answered "same" in 28 of 72 cases, and no case has that truth. Its 65.3% wrong should not be read as a failure rate of the model.
 
 #### 200 synthetic cases (regex extraction, seed 20261222)
 
@@ -376,6 +401,7 @@ Where a baseline beats us (averages), seed-20261301 200-case run:
 - Only India and US offers, in English.
 - Model extraction can misread an offer, especially from a screenshot.
 - The API accepts plans of up to 120 months.
+- There is no rate limit or login. If you host the app publicly with a model key, anyone who can reach it can use up the key's quota.
 - Not built: accounts, Hindi, live URL scanning, payments, a business dashboard.
 
 ## What to verify before acting
@@ -392,7 +418,7 @@ Where a baseline beats us (averages), seed-20261301 200-case run:
 
 - Libraries: [FastAPI](https://fastapi.tiangolo.com/), [Uvicorn](https://www.uvicorn.org/), [python-multipart](https://github.com/Kludex/python-multipart), [HTTPX](https://www.python-httpx.org/), [pytest](https://pytest.org/), and [Playwright](https://playwright.dev/python/) for the optional browser tests. Versions are pinned in `requirements.txt`.
 - Model: Google Gemini API (default `gemini-3.5-flash-lite`), used only to extract terms, and in the benchmark's "model asked directly" baseline.
-- References: the two Reserve Bank of India pages listed above.
+- References: the three Reserve Bank of India pages listed above.
 - Sample offers are fictional, with invented brands.
 - This project was developed with AI assistance.
 

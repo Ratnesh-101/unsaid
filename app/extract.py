@@ -124,7 +124,7 @@ ZERO_WORDING = {
 ZERO_PCT = r"(?<![\d.])0(?:\.0+)?\s*(?:%|percent\b|per cent\b)"
 PERIOD = r"(?<!\d)\d{1,3}(?:\s*/\s*\d+)*[\s-]*(?:months?|mos?)\b"
 PROMO = re.compile(
-    rf"{ZERO_PCT}[^.\n;]{{0,60}}?(?:{PERIOD}|\bintro|\bpromo)|"
+    rf"{ZERO_PCT}(?:\s*p\.?\s?a\b\.?)?[^.\n;]{{0,60}}?(?:{PERIOD}|\bintro|\bpromo)|"
     rf"(?:{PERIOD}|\bintro\w*|\bpromo\w*)[^.\n;]{{0,40}}?{ZERO_PCT}|{ZERO_PCT}\s*(?:APR\s*)?EMI\b", re.I)
 LATER_RATE = re.compile(r"\b(?:then|after(?:wards| that)?|thereafter)\b[^.\n;]{0,30}?[1-9]\d*(?:\.\d+)?\s*%", re.I)
 
@@ -287,6 +287,20 @@ def _promo_zero(fields, name, text):
     return promo and (not waived or bool(LATER_RATE.search(context)))
 
 
+def _cut_number(snippet, text):
+    """True if every place the snippet occurs splits a number or drops its scale word."""
+    start = text.find(snippet)
+    while start >= 0:
+        before, after = text[:start], text[start + len(snippet):]
+        cut_left = snippet[0].isdigit() and re.search(r"\d[.,]?$", before[-2:])
+        cut_right = snippet[-1].isdigit() and re.match(
+            r"[.,]?\d|\s*(?:lakh|lac|crore|cr|thousand|million|k)s?\b", after, re.I)
+        if not cut_left and not cut_right:
+            return False
+        start = text.find(snippet, start + 1)
+    return True
+
+
 def _field(name, raw, text):
     missing = {"status": "missing", "value": None, "snippet": None}
     if raw is None:
@@ -298,6 +312,8 @@ def _field(name, raw, text):
     snippet = raw.get("snippet")
     # Images have no pasted text to check against, so only presence is required.
     if not isinstance(snippet, str) or not snippet.strip() or (text is not None and snippet not in text):
+        snippet = None
+    if text is not None and snippet is not None and _cut_number(snippet, text):
         snippet = None
     value = _clean_value(name, raw.get("value"))
     if (raw["status"] == "stated" and snippet is not None and value is not None

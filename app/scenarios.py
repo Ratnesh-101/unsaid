@@ -66,6 +66,10 @@ def _flows(market, price, months, values, fixed_payment=False):
         if fixed_payment:
             # the stated instalment already carries the interest; GST on that interest is charged on top
             monthly, balance = values["monthly_payment"], float(price)
+            loan = engine.india_schedule(monthly * months, months, fee, values["bank_rate"])
+            if loan["opening_balance"] <= price:
+                # at this rate the instalments repay less than the price, so the rest is a discount, not a debt left over
+                return loan["outflows"], loan["rows"]
             outflows, rows = [], []
             for m in range(months):
                 interest = balance * values["bank_rate"] / 12
@@ -178,6 +182,10 @@ def evaluate(offer, known=None, overrides=None, points=5):
             f"Stated monthly_payment of {monthly} over {months} months totals {monthly * months:.2f}, "
             f"below the price of {price:.2f}; the payments do not clear the balance, so the verdict is cant_tell."
         )
+    shortfall = price - monthly * months if market == "US" and monthly is not None and not waived else 0
+    if 0.005 <= shortfall <= 0.01 * months:
+        warnings.append(f"The stated payments leave {shortfall:.2f} unpaid. We assume you pay it with the last payment; "
+                        "if you do not, deferred interest may be charged.")
     if market == "IN" and monthly is not None and monthly * months < price - months:
         warnings.append("The stated monthly payment does not add up to the price; it was not used.")
     for name in order[:-1]:

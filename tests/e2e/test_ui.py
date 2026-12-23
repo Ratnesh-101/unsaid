@@ -368,3 +368,63 @@ def test_keyboard_only_verdict(make_page, server_url, viewport):
     expect(headline).to_contain_text(re.compile(r'\d|%|verdict', re.IGNORECASE))
 
     h.assert_clean()
+
+
+def test_printed_result_keeps_amounts(make_page, server_url):
+    h = make_page()
+    page = h.page
+    page.goto(server_url)
+    _load_sample(page, 'us-deferred')
+    on_screen = page.locator('#headline').inner_text()
+    assert '$' in on_screen
+    page.emulate_media(media='print')
+    assert page.locator('#headline').inner_text() == on_screen
+    expect(page.locator('#bar-cost .num').first).to_be_visible()
+    expect(page.locator('#own')).to_be_hidden()
+
+
+def test_unused_blank_is_not_called_filled(make_page, server_url):
+    h = make_page()
+    page = h.page
+    page.goto(server_url)
+    _load_sample(page, 'in-nocost')
+    for _ in range(30):
+        if not _has_question(page):
+            break
+        _answer_question(page)
+    assert page.locator('#f-monthly_payment').input_value() == ''
+    expect(page.locator('#question')).to_contain_text('not used in this calculation: Monthly payment')
+    expect(page.locator('#question')).not_to_contain_text('Every blank is filled')
+
+
+def test_new_offer_clears_spoken_result(make_page, server_url):
+    h = make_page()
+    page = h.page
+    page.goto(server_url)
+    _load_sample(page, 'us-deferred')
+    expect(page.locator('#live')).not_to_be_empty()
+    page.locator("#samples button[data-id='in-nocost']").click()
+    expect(page.locator('#waiting')).to_be_visible()
+    expect(page.locator('#live')).to_be_empty()
+
+
+def test_upload_without_key_says_what_to_do(make_page, server_url):
+    h = make_page()
+    page = h.page
+    page.goto(server_url)
+    page.locator('#own-file').set_input_files(
+        {'name': 'ad.png', 'mimeType': 'image/png', 'buffer': b'\x89PNG\r\n\x1a\n' + b'0' * 64}
+    )
+    page.locator('#own-form button[type="submit"]').click()
+    expect(page.locator('#own-status')).to_contain_text('Paste the offer text instead')
+    h.assert_clean(allow_statuses=(503,))
+
+
+def test_numbers_are_at_least_24px_to_tap(make_page, server_url):
+    h = make_page(390, 844)
+    page = h.page
+    page.goto(server_url)
+    _load_sample(page, 'us-deferred')
+    for box in page.locator('#fresh button.num').evaluate_all(
+            'els => els.map(e => e.getBoundingClientRect()).map(r => [r.width, r.height])'):
+        assert min(box) >= 24

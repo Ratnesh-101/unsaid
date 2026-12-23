@@ -174,3 +174,10 @@ def test_break_even_and_apr_identities():
     assert 60000 - discount == pytest.approx(engine.present_value(outflows, 0.15))
     monthly = engine.nominal_apr(60000, outflows, 3000) / 12
     assert sum(o / (1 + monthly) ** t for t, o in enumerate(outflows, 1)) == pytest.approx(57000)
+
+
+@pytest.mark.parametrize("rate", [4, 10, 100])
+def test_high_rate_schedule_still_ends_at_zero(rate):
+    rows = engine.india_schedule(60000, 120, 0, rate)["rows"]
+    assert rows[-1]["balance_start"] == pytest.approx(500 / (1 + rate / 12))
+    assert sum(r["principal"] for r in rows) == pytest.approx(rows[0]["balance_start"])
