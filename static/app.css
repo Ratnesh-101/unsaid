@@ -192,7 +192,15 @@ th, td { border-bottom: 1px dotted var(--rule); padding: 4px 8px; text-align: ri
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+.print-note { display: none; }
 @media print {
+  @page { size: A4; margin: 11mm; }
+  body.precheck { font-size: 9pt; line-height: 1.3; }
+  body.precheck footer, .range-source { display: none !important; }
+  .print-note { display: block; }
+  .report h2 { font-size: 13pt; margin: 0 0 4pt; }
+  .report h3 { font-size: 9.5pt; margin: 6pt 0 1pt; }
+  .report p, .report blockquote { margin: 1pt 0; }
   body { background: #fff; }
   .top nav, .skip, #pre-form, .lede, h1, button, #status { display: none !important; }
   .top { display: none !important; }

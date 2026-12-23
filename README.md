@@ -21,7 +21,7 @@ An offer can say "0%" or "no-cost" and still leave out terms that decide what it
 ## Who it is for
 
 - A buyer looking at an instalment offer in India or the US.
-- A seller or marketer who wants to check their own offer copy for unstated cost terms (the `/precheck` page).
+- The buyer for the second view: the compliance or product lead who approves offer copy at a pay-later or checkout provider (the `/precheck` page).
 
 These are intended users. No user study has been run.
 
