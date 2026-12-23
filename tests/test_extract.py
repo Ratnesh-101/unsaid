@@ -364,3 +364,12 @@ def test_zero_percent_per_annum_for_a_period_is_not_the_bank_rate():
     text = "Phone \u20b930,000. Interest 0% p.a. for 6 months."
     raw = {"market": "IN", "fields": {"bank_rate": {"status": "stated", "value": 0, "snippet": "Interest 0% p.a."}}}
     assert ex.validate(raw, text)["fields"]["bank_rate"]["status"] == "ambiguous"
+
+
+@pytest.mark.parametrize("name,value,line", [
+    ("fee", 146, "A processing fee of $146 may apply, depending on the card you pay with."),
+    ("price", 503, "Bear in mind that $503 will be collected upfront as a booking charge."),
+    ("price", 102, "Members accumulate reward points equivalent to $102 with every order."),
+])
+def test_a_quote_about_something_else_is_not_stated(name, value, line):
+    assert _one(name, value, line) == "ambiguous"

@@ -2,7 +2,7 @@ import re
 
 from bench.fields import FIELDS
 
-MONEY = r"(?:₹|\$|Rs\.?\s?|INR\s?|USD\s?)\s?([\d,]+(?:\.\d+)?)"
+MONEY = r"(?:₹|\$|Rs\.?\s?|INR\s?|USD\s?)\s?(\d[\d,]*(?:\.\d+)?)"
 PCT = r"(\d+(?:\.\d+)?)\s?%"
 
 

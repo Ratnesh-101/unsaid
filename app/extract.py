@@ -301,6 +301,47 @@ def _cut_number(snippet, text):
     return True
 
 
+# A quoted snippet proves the words are there, not that they are about this term.
+EACH_MONTH = r"per month|a month|each month|every month|monthly basis|/\s*mo(?:nth)?\b"
+NOT_ABOUT = {
+    "price": r"\b(?:fees?|charge[sd]?|late|rewards?|points|cashback|voucher|gift|warranty|insurance|subscri\w+|above|or more"
+             r"|exchange|discount|rebate|concession|price (?:cut|reduction)|save|saving|deducted|knock|listed separately|" + EACH_MONTH + ")",
+    "fee": r"\b(?:may|might|could|depending|var(?:y|ies)|up to|not exceeding|if applicable|anywhere|starting|applicability|select cards?"
+           r"|late|restocking|shipping)\b",
+    "cash_discount": r"\b(?:cash ?back|exchange|voucher|reward|points|loyalty)\b",
+    "bank_rate": r"\b(?:deposits?|savings|earn\w*|late|penal\w*|overdue)\b",
+    "apr": r"\b(?:deposits?|savings|earn\w*|late payment|penalty apr|cash advance)\b",
+    "monthly_payment": r"\b(?:subscri\w+|warranty|insurance|late|exchange)\b",
+}
+ABOUT = {
+    "fee": r"fee|charge|levy|cost",
+    "cash_discount": r"discount|\boff\b|save|saving|rebate|cut\b|markdown|concession|up-?front|full|cash price|deduct|price",
+    "bank_rate": r"rate|interest|p\.?\s?a\b|annum|annual|year|financ|apr",
+    "apr": r"rate|interest|apr|annum|annual|financ",
+    "monthly_payment": r"month|emi|\bmo\b|billing|instal",
+}
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
+
+
+def _sentence(snippet, text):
+    if text is None:
+        return snippet
+    start = text.find(snippet)
+    left = max((m.end() for m in SENTENCE_END.finditer(text, 0, start)), default=0)
+    right = SENTENCE_END.search(text, start + len(snippet.rstrip(".!? ")))
+    return text[left:right.start() if right else len(text)]
+
+
+def _about(name, value, snippet, text):
+    """False when the sentence around the snippet is hedged or about something else."""
+    sentence = _sentence(snippet, text)
+    if name in NOT_ABOUT and not (name in ("fee", "cash_discount") and value == 0) \
+            and re.search(NOT_ABOUT[name], sentence, re.I):
+        return False
+    # a screenshot snippet has no surrounding sentence to look in
+    return text is None or name not in ABOUT or re.search(ABOUT[name], sentence, re.I) is not None
+
+
 def _field(name, raw, text):
     missing = {"status": "missing", "value": None, "snippet": None}
     if raw is None:
@@ -317,7 +358,7 @@ def _field(name, raw, text):
         snippet = None
     value = _clean_value(name, raw.get("value"))
     if (raw["status"] == "stated" and snippet is not None and value is not None
-            and _supported(name, value, snippet, text)):
+            and _supported(name, value, snippet, text) and _about(name, value, snippet, text)):
         return {"status": "stated", "value": value, "snippet": snippet}
     return {"status": "ambiguous", "value": None, "snippet": snippet}
 
