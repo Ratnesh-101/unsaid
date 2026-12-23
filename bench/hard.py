@@ -114,18 +114,22 @@ def readers(cases, live, model):
     yield "model", None if any(v is None for v in got.values()) else got
 
 
+MODEL_CASES = {"report": 100, "dev": 40}  # the free quota does not cover every case
+
+
 def report(n=200, live=False):
     out = ["# Harder wording (synthetic)", "",
            "Ads are built from wordings a language model wrote without seeing any parser pattern; the truth is known by "
            "construction. This is not real-world accuracy. Price and months are left out of F1 and recall. "
-           "The snippet check in app/extract.py was developed on the dev wordings only.", ""]
+           "The snippet check in app/extract.py was developed on the dev wordings only, so read the report rows. "
+           "The model tables score all three readers on the same first cases.", ""]
     for split in ("report", "dev"):
         cases = generate(split, n)
-        model_n = [c for c in cases]
-        rows = []
-        for name, found in readers(model_n, live, True):
-            rows.append([name, *measure(cases, found)] if found else [name, "not run", "-", "-", "-", "-"])
-        out += [f"## {split} wordings, {n} cases, seed {SEEDS[split]}", ""] + run.table(HEADER, rows) + [""]
+        for title, part, model in ((f"{len(cases)} cases, no model", cases, False),
+                                   (f"first {min(n, MODEL_CASES[split])} cases, with the model", cases[:MODEL_CASES[split]], True)):
+            rows = [[name, *measure(part, found)] if found else [name, "not run", "-", "-", "-", "-"]
+                    for name, found in readers(part, live, model) if model or name != "model"]
+            out += [f"## {split} wordings, {title}, seed {SEEDS[split]}", ""] + run.table(HEADER, rows) + [""]
     return "\n".join(out)
 
 

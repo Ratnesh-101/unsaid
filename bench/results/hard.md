@@ -1,0 +1,34 @@
+# Harder wording (synthetic)
+
+Ads are built from wordings a language model wrote without seeing any parser pattern; the truth is known by construction. This is not real-world accuracy. Price and months are left out of F1 and recall. The snippet check in app/extract.py was developed on the dev wordings only, so read the report rows. The model tables score all three readers on the same first cases.
+
+## report wordings, 200 cases, no model, seed 4202
+
+| reader | cost-term F1 | missing-term recall | false stated | share of stated values that are false | 95% Wilson |
+|---|---|---|---|---|---|
+| no-key reader | 0.217 | 100.0% | 0 | 0.0% | 0.0%..1.1% |
+| benchmark regex parser | 0.265 | 89.7% | 150 | 28.1% | 24.5%..32.1% |
+
+## report wordings, first 100 cases, with the model, seed 4202
+
+| reader | cost-term F1 | missing-term recall | false stated | share of stated values that are false | 95% Wilson |
+|---|---|---|---|---|---|
+| no-key reader | 0.201 | 100.0% | 0 | 0.0% | 0.0%..2.3% |
+| benchmark regex parser | 0.255 | 91.6% | 77 | 29.4% | 24.2%..35.2% |
+| model | 0.691 | 100.0% | 0 | 0.0% | 0.0%..1.3% |
+
+## dev wordings, 200 cases, no model, seed 4101
+
+| reader | cost-term F1 | missing-term recall | false stated | share of stated values that are false | 95% Wilson |
+|---|---|---|---|---|---|
+| no-key reader | 0.196 | 100.0% | 1 | 0.4% | 0.1%..2.4% |
+| benchmark regex parser | 0.239 | 97.3% | 75 | 18.3% | 14.9%..22.3% |
+
+## dev wordings, first 40 cases, with the model, seed 4101
+
+| reader | cost-term F1 | missing-term recall | false stated | share of stated values that are false | 95% Wilson |
+|---|---|---|---|---|---|
+| no-key reader | 0.228 | 100.0% | 0 | 0.0% | 0.0%..8.2% |
+| benchmark regex parser | 0.268 | 98.9% | 13 | 16.0% | 9.6%..25.5% |
+| model | 0.692 | 100.0% | 0 | 0.0% | 0.0%..3.5% |
+
