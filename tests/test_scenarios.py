@@ -230,3 +230,13 @@ def test_payment_just_short_of_full_is_tested():
     offer_ = {"market": "US", "price": 1000, "months": 12,
               "terms": {"interest_type": "deferred", "apr": 0.27, "fee": 0, "cash_discount": 684.56}}
     assert scenarios.evaluate(offer_, {"alt_rate": 3})["verdict"] == "cant_tell"
+
+
+def test_waived_overpayment_is_not_called_free():
+    r = scenarios.evaluate(offer(US, interest_type="waived", fee=0, cash_discount=0, monthly_payment=110))
+    assert r["verdict"] == "cant_tell" and r["warnings"]
+
+
+def test_stated_instalment_above_price_keeps_gst_on_interest():
+    r = scenarios.evaluate(offer(IN, monthly_payment=10001.5, bank_rate=0.15, fee=0, cash_discount=0), {"alt_rate": 0.02})
+    assert r["charges_min"] > 400 and r["verdict"] == "pay_now"

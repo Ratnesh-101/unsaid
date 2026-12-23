@@ -12,6 +12,8 @@ All offers shown are fictional.
 |---|---|---|
 | <img src="docs/screenshots/1-offer.png" width="240" alt="A fictional sofa ad with a confirm button"> | <img src="docs/screenshots/2-result.png" width="240" alt="Can't tell yet, with cost bars and one question"> | <img src="docs/screenshots/3-pasted-text-read.png" width="240" alt="Terms read from pasted text, for the user to confirm"> |
 
+A [recorded walkthrough](docs/demo.webm) of the sample flow can be remade with `python docs/make_demo.py`. Browser tests are in `tests/e2e`; install `requirements-dev.txt` to run them (they are skipped if Playwright or the Edge browser is missing).
+
 ## Problem
 
 An offer can say "0%" or "no-cost" and still leave out terms that decide what it costs: a processing fee, the bank's interest rate behind the EMI, a discount given up, or interest charged back to the purchase date. A missing term is not a zero. Unsaid keeps it blank, shows the range of outcomes under stated assumptions, and lets you narrow it.
@@ -61,8 +63,6 @@ On macOS / Linux use `.venv/bin/python -m pytest -q`.
 | Pasted text and precheck, read by a simple pattern reader that marks anything unsure as ambiguous | |
 
 Without a key the pattern reader (`app/regex_reader.py`) reads only plain wording. Check every value it fills in.
-
-A [recorded walkthrough](docs/demo.webm) of the sample flow can be remade with `python docs/make_demo.py`. Browser tests are in `tests/e2e`; install `requirements-dev.txt` to run them (they are skipped if Playwright or the Edge browser is missing).
 
 ### Environment variables
 
@@ -172,11 +172,15 @@ O_m        = E + 0.18 * interest_m             (+ 1.18 * F in month 1)
 
 The cash discount is a separate gap: money taken off only if you pay in full today. It does not change the amount lent or the instalment; it is compared against the plan's present value. A discount you get either way should be left out of it (or entered as 0).
 
+If the stated instalments total more than the price (by more than ₹1 a month), the offer is treated as interest-bearing: the instalments are the cash flows and GST on the interest is added from the bank rate.
+
 ### US (deferred or waived interest)
 
 - **Deferred:** each month `balance * APR / 12` is tracked on the unpaid balance. You pay the monthly payment. If a balance remains after month `N`, the model assumes you pay it then, together with all the tracked interest. If the balance is cleared, no interest is charged. Interest is tracked monthly without daily compounding, so the modelled deferred interest is likely low.
 - **Waived:** `N` equal payments of `P / N`, no interest.
 - A fee is added to the first payment.
+
+For deferred interest, a shortfall of up to $0.01 a month is treated as paid off with the last payment (card statements round instalments).
 
 ### Comparison
 
@@ -214,7 +218,7 @@ On macOS / Linux use `.venv/bin/python -m bench.run` and `.venv/bin/python -m be
 
 | Option | Effect |
 |---|---|
-| `--model` | Allows live model calls (needs `GEMINI_API_KEY`); saved outputs in `bench/saved/` are reused |
+| `--model` | Uses the model: saved outputs in `bench/saved/` are replayed with no key (`--model --n 72` reproduces the committed file); `GEMINI_API_KEY` is needed only for cases without a saved reply |
 | `--n`, `--seed` | Number of synthetic cases (default 200) and seed |
 | `--out` | Write results to another folder |
 | `--heldout` | Also score the held-out real offers. Run once, after everything is frozen |
@@ -223,11 +227,11 @@ On macOS / Linux use `.venv/bin/python -m bench.run` and `.venv/bin/python -m be
 
 Copied from [`bench/results/results.md`](bench/results/results.md) (200 synthetic cases, seed 20261222, regex extraction), [`bench/results/results_model.md`](bench/results/results_model.md) (72 synthetic cases, seed 20261222, model extraction, written by the `--model --n 72` run) and [`bench/results/seed_20261301/results.md`](bench/results/seed_20261301/results.md) (200 synthetic cases, seed 20261301, regex extraction, a fresh-seed repeat).
 
-**These are synthetic cases only, not real-world accuracy.** Ground truth is our own engine applied to hidden true values, so the engine scores itself. The ad text is rendered from a few templates, which flatters parsers — the regex parser and the templates were written together. In-range synthetic draws copy the assumption bounds in [`data/assumptions.v1.json`](data/assumptions.v1.json), so the 100.0% coverage on the "all values in range" subset is by construction, not evidence.
+**These are synthetic cases only, not real-world accuracy.** Ground truth is our own engine applied to hidden true values, so the engine scores itself. The ad text is rendered from a few templates, which flatters parsers — the regex parser and the templates were written together. Cases counted as in range have true values inside the app's assumption ranges, so their coverage is by construction.
 
 #### 200 synthetic cases (regex extraction, seed 20261222)
 
-200 cases, seed 20261222; 60 have at least one true value outside the generator's in-range bounds. In this run our model extractor and "model asked directly" were not run (they are run in the 72-case run below), so the rows below use the regex parser's extraction (field F1 0.941, missing-term recall 100.0%) and compare only missing-term handling and question choice.
+200 cases, seed 20261222; 60 have at least one true value outside the app's assumption ranges. In this run our model extractor and "model asked directly" were not run (they are run in the 72-case run below), so the rows below use the regex parser's extraction (field F1 0.941, missing-term recall 100.0%) and compare only missing-term handling and question choice.
 
 Estimates and decisions (extraction: regex parser):
 
@@ -260,7 +264,7 @@ Our ranges by whether the case has an out-of-range true value:
 
 #### 72 synthetic cases (model extraction, seed 20261222)
 
-72 cases, seed 20261222; 22 have at least one true value outside the generator's in-range bounds. Extraction uses the Gemini API model `gemini-3.5-flash-lite`; 0 of 72 calls failed, and failures count as nothing extracted. "Model asked directly" answered 72 of 72; unanswered count as not correct. `bench/saved/direct` holds 168 saved replies, but 72 cases are reported in [`bench/results/results_model.md`](bench/results/results_model.md).
+72 cases, seed 20261222; 22 have at least one true value outside the app's assumption ranges. Extraction uses the Gemini API model `gemini-3.5-flash-lite`; 0 of 72 calls failed, and failures count as nothing extracted. "Model asked directly" answered 72 of 72; unanswered count as not correct. `bench/saved/direct` holds 168 saved replies, but 72 cases are reported in [`bench/results/results_model.md`](bench/results/results_model.md).
 
 Extraction:
 
@@ -303,7 +307,7 @@ Our ranges by whether the case has an out-of-range true value:
 
 #### 200 synthetic cases (regex extraction, fresh seed 20261301)
 
-A repeat on a fresh seed: 200 cases, seed 20261301; 50 have at least one true value outside the generator's in-range bounds. Model extraction and "model asked directly" were not run (saved outputs for 0 of 200 cases), so the rows use the regex parser's extraction (field F1 0.951, missing-term recall 100.0%) and compare only missing-term handling and question choice.
+A repeat on a fresh seed: 200 cases, seed 20261301; 50 have at least one true value outside the app's assumption ranges. Model extraction and "model asked directly" were not run (saved outputs for 0 of 200 cases), so the rows use the regex parser's extraction (field F1 0.951, missing-term recall 100.0%) and compare only missing-term handling and question choice.
 
 Estimates and decisions (extraction: regex parser):
 
@@ -336,7 +340,7 @@ Our ranges by whether the case has an out-of-range true value:
 
 #### Notes on the columns
 
-Cost error and range width are fractions of the price. Decision accuracy counts "can't tell" as not correct; "wrong" is a definite verdict that is false. Forced-choice accuracy is the grid majority: when the engine says "can't tell", it forces a decision from the simulated buyers' pay-now share. Only methods that run the grid have a forced-choice figure and a range (`ours`, `always ask cash price`, `random question order`); `missing=0`, `midpoint fill` and `model asked directly` answer from a point estimate, so their cells are "-". Our 0-question decision accuracy is low because with no questions we answer "can't tell" rather than guess; `missing=0` and `midpoint fill` usually give a definite verdict, so they are correct more often but also wrong far more often (43.0% and 31.5% wrong in the seed-20261222 200-case run, 56.2% and 18.8% in the 72-case run, 46.5% and 35.0% in the seed-20261301 run). When a decision must be made, compare the forced-choice column instead.
+Cost error and range width are fractions of the price. Decision accuracy counts "can't tell" as not correct; "wrong" is a definite verdict that is false. Forced-choice accuracy is the grid majority: when the engine says "can't tell", it forces a decision from the simulated buyers' pay-now share. Only methods that run the grid have a forced-choice figure and a range (`ours`, `always ask cash price`, `random question order`); `missing=0`, `midpoint fill` and `model asked directly` answer from a point estimate, so their cells are "-". Our 0-question decision accuracy is low because with no questions we answer "can't tell" rather than guess; `missing=0` and `midpoint fill` usually give a definite verdict, so they are correct more often but also wrong far more often (43.0% and 31.5% wrong in the seed-20261222 200-case run, 52.8% and 23.6% in the 72-case run, 46.5% and 35.0% in the seed-20261301 run). When a decision must be made, compare the forced-choice column instead.
 
 Where a baseline beats us (averages), seed-20261222 200-case run:
 
@@ -365,7 +369,7 @@ Where a baseline beats us (averages), seed-20261301 200-case run:
 
 - Only 5 of 13 assumption ranges are fully sourced, each from a single lender or program (see Assumption ranges). The ranges were widened after an earlier benchmark run, which raises range coverage on synthetic cases; it is not an accuracy gain on real offers.
 - Results depend on the ranges chosen. A true value outside a range can fall outside the result.
-- Benchmark synthetic cases whose true values are in range are drawn from the same bounds as [`data/assumptions.v1.json`](data/assumptions.v1.json), so their range coverage is by construction.
+- Synthetic cases counted as in range have true values inside the app's assumption ranges, so their range coverage is by construction.
 - The grid samples points, weights them equally and is not a probability model.
 - The schedules are simplified. Real plans may differ in billing dates, day counts, rounding, minimum-payment rules, late fees, penalty rates, foreclosure charges, taxes and refunds. Late or missed payments are not modelled. US deferred interest is tracked monthly without daily compounding, so the modelled interest is likely low.
 - The India calculation adds 18% GST to interest; whether that GST applies to non-card EMIs is unverified.
@@ -386,7 +390,7 @@ Where a baseline beats us (averages), seed-20261301 200-case run:
 
 ## Attribution
 
-- Libraries: [FastAPI](https://fastapi.tiangolo.com/), [Uvicorn](https://www.uvicorn.org/), [python-multipart](https://github.com/Kludex/python-multipart), [HTTPX](https://www.python-httpx.org/), [pytest](https://pytest.org/). Versions are pinned in `requirements.txt`.
+- Libraries: [FastAPI](https://fastapi.tiangolo.com/), [Uvicorn](https://www.uvicorn.org/), [python-multipart](https://github.com/Kludex/python-multipart), [HTTPX](https://www.python-httpx.org/), [pytest](https://pytest.org/), and [Playwright](https://playwright.dev/python/) for the optional browser tests. Versions are pinned in `requirements.txt`.
 - Model: Google Gemini API (default `gemini-3.5-flash-lite`), used only to extract terms, and in the benchmark's "model asked directly" baseline.
 - References: the two Reserve Bank of India pages listed above.
 - Sample offers are fictional, with invented brands.
@@ -394,12 +398,4 @@ Where a baseline beats us (averages), seed-20261301 200-case run:
 
 ## Licence
 
-MIT License
-
-Copyright (c) 2026 Unsaid contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+MIT, see [LICENSE](LICENSE).

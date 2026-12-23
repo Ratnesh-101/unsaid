@@ -2,7 +2,7 @@
 
 ## Synthetic stress set
 
-72 SYNTHETIC cases, seed 20261222; 22 have at least one true value outside the generator's in-range bounds.
+72 SYNTHETIC cases, seed 20261222; 22 have at least one true value outside the app's assumption ranges.
 Ground truth is our own engine applied to the hidden true values. These numbers measure behaviour on synthetic cases only, NOT real-world accuracy. Circularity: the ad text is rendered from a few templates, which flatters parsers (the regex parser and the templates were written together), and the engine scores itself.
 Price, months are given to every method as the buyer's inputs. Simulated users answer questions with the true value.
 

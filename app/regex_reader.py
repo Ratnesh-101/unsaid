@@ -11,10 +11,37 @@ OTHER_MONEY_AFTER = re.compile(r"^\s*(?:off\b|fee\b|per month|a month|/\s*mo|mon
 UNSURE = re.compile(r"\b(?:between|starts?|starting|from (?:only|just)|under|as many as|minimum|or (?:higher|more)|reduced"
                     r"|penalty|late|per lakh|waive[rd]|not a|till|until|due)\b|\d\s*(?:to|-|–)\s*(?:₹|\$|Rs)", re.I)
 CONDITION = re.compile(r"\b(?:if|unless|when|once|only|until|provided|must|otherwise|first|retroactive|back-?dated|accrued|paid off)\b", re.I)
+NOT_LENDER = re.compile(r"\b(?:savings?(?: account| a/c)|FDs?|RDs?|fixed deposits?|recurring deposits?|deposits?|APY|earn\w*|returns?|invest\w*|wallet|savings rate)\b", re.I)
+RECUR = r"(?:per|a|an|each|every)\s+(?:month|year|week|day|quarter|annum)|/\s*(?:mo|month|yr|year)\b|monthly|yearly|annual(?:ly)?|p\.[am]\."
+NOT_CASH = re.compile(rf"\b(?:exchange|cash\s?back|bonus|trade[- ]?in|cards?|coupons?|vouchers?|rewards?|points?|old|subscri\w+|member\w*|subsidy|GST|tax)\b|{RECUR}", re.I)
+PERK = r"(?:warranty|guarantee|subscription|membership|servic(?:e|ing)|AMC|insurance|protection|validity)"
+PERK_AFTER = re.compile(rf"^[\s-]*months?\b['’]?[\s-]*(?:of\s+)?(?:(?!(?:EMIs?|interest|financing|no|APR|with|and|plus)\b)[\w+'’-]+[\s-]+){{0,2}}(?:{PERK}\b|free\s+(?!EMI|financing|instal)\w+)", re.I)
+PERK_BEFORE = re.compile(rf"\b{PERK}(?:\s+(?:of|for|is|up ?to|period))?\s*[:\-]?\s*$|\bfree\s+(?:for\s+)?(?:the\s+)?(?:first\s+)?$", re.I)
 
 
 def _missing():
     return {"status": "missing", "value": None, "snippet": None}
+
+
+def _sentence(text, match):
+    return (re.split(r"[.!?]\s|\n", text[:match.start()])[-1] + match.group(0)
+            + re.split(r"[.!?]\s|\n", text[match.end():])[0])
+
+
+def _doubtful(name, text, match):
+    if name == "bank_rate":
+        return bool(NOT_LENDER.search(_sentence(text, match)))
+    if name == "cash_discount":
+        return bool(NOT_CASH.search(_sentence(text, match)))
+    if name == "monthly_payment":
+        before = re.split(r"[.!?,;]\s|\n", text[max(0, match.start() - 30):match.start()])[-1]
+        return bool(re.search(r"\bfees?\b[\w\s:-]{0,12}$", before, re.I) or re.match(r"[\w\s]{0,10}\bfees?\b", text[match.end():], re.I))
+    if name == "fee" and match.groups():
+        before = re.split(r"[.!?,;]\s|\n", text[max(0, match.start() - 30):match.start()])[-1]
+        after = text[match.end():match.end() + 25]
+        return bool(re.search(r"\b(?:monthly|annual|yearly|membership|subscription|late|course|tuition|admission|school|college|foreclosure|pre-?closure|bounce)\b[\w\s-]{0,12}$", before, re.I)
+                    or re.match(rf"\s*(?:(?:is\s+)?(?:charged|billed|payable)\s+)?(?:{RECUR})", after, re.I))
+    return False
 
 
 def _pick(text, found):
@@ -53,7 +80,7 @@ def extract(text):
                 or _all(text, rules.WAIVED_WORDING.pattern, lambda m: "waived"))
     found = {
         "price": prices,
-        "months": _all(text, r"(?<![\d.,$₹])(\d{1,3})(?:[\s-]*months?\b(?![\s-]+(?:warranty|guarantee))|(?=\s*(?:,|/|or\b)\s*(?:\d{1,3}\s*(?:,|/|or\b)\s*){0,6}\d{1,3}[\s-]*months?\b))", lambda m: int(m.group(1))),
+        "months": _all(text, r"(?<![\d.,$₹])(\d{1,3})(?:[\s-]*months?\b(?![\s-]+(?:warranty|guarantee))|(?=\s*(?:,(?:\s*or\b)?|/|or\b)\s*(?:\d{1,3}\s*(?:,(?:\s*or\b)?|/|or\b)\s*){0,6}\d{1,3}[\s-]*months?\b))", lambda m: int(m.group(1))),
         "fee": fee,
         "bank_rate": _all(text, r"(?:interest|rate)\b[^%\n]{0,40}?(\d+(?:\.\d+)?)\s*%\s*(?:p\.?a\.?|per annum|a year)", _fraction),
         "apr": _all(text, r"\bAPR\b[^%\d\n]{0,15}(\d+(?:\.\d+)?)\s*%", _fraction)
@@ -63,7 +90,12 @@ def extract(text):
         or _all(text, rf"{MONEY}\s*(?:per month|a month|/\s*mo\b)", _amount),
         "cash_discount": _all(text, rf"(?:\bsave|cash discount(?:\s+of)?)\s*:?\s*{MONEY}", _amount),
     }
+    found["months"] = [(v, m) for v, m in found["months"]
+                       if not (PERK_AFTER.match(text[m.end(1):]) or PERK_BEFORE.search(text[max(0, m.start() - 30):m.start()]))]
     raw = {"market": market, "fields": {name: _pick(text, found[name]) for name in rules.FIELDS[market]}}
+    for name, field in raw["fields"].items():
+        if field["status"] == "stated" and any(_doubtful(name, text, m) for _, m in found[name]):
+            field.update(status="ambiguous", value=None)
     kind = raw["fields"].get("interest_type", {})
     if kind.get("value") == "waived" and CONDITION.search(text):
         kind.update(status="ambiguous", value=None)

@@ -1,5 +1,28 @@
 # Unsaid: what the 0% offer leaves out
 
+**Tagline:** See what a 0% or no-cost EMI ad doesn't say, and when paying now is cheaper.
+
+**Code:** https://github.com/Ratnesh-101/unsaid · **Walkthrough video:** `docs/demo.webm` in the repo · Runs without an API key on the three sample offers and, with a simple pattern reader, on pasted text.
+
+## Problem and intended users
+
+A shopper choosing between paying now and a "0%" plan is rarely shown the fee, the lender's rate, the tax on interest, the discount they give up, or what happens if a balance is left. The intended user is that shopper, on a phone, in India or the US. A second view serves the compliance or product lead who approves offer copy at a checkout or pay-later provider.
+
+## Data sources
+
+- Assumption ranges in `data/assumptions.v1.json`, each with a source link, access date and status (some are only partly sourced or unverified).
+- Two Reserve Bank of India pages, cited with paragraph numbers and scope notes, for Indian offers in the pre-publish check.
+- Fictional sample offers and a seeded synthetic stress set. No real offers have been hand-checked yet and no personal data is used.
+
+## AI methods and key design choices
+
+- A hosted vision-language model (Google Gemini, `gemini-3.5-flash-lite`) only reads terms. It never calculates.
+- Every stated value must appear in the quoted snippet; conditional-interest wording anywhere in the ad blocks "waived"; unsure means ambiguous.
+- All money maths is plain Python. The question picker works over an equal-weight grid of the unknowns, and says so.
+- The app says "can't tell" when the scenarios disagree, and never says what you should do.
+
+AI tools were also used to help write the code and text of this project.
+
 ## Inspiration
 
 "0%" and "no-cost EMI" offers state a headline and leave the cost terms in the fine print. The app is built around one question: which terms does the ad not state, and how much could they cost? The app says "not stated" rather than fill a gap with a guess.

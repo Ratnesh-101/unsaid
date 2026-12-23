@@ -180,3 +180,32 @@ def test_keyless_non_offer_says_no_offer_found(monkeypatch):
     for response in (client.post("/api/extract", files={"text": (None, "Lovely weather today.")}),
                      client.post("/api/precheck", json={"text": "Lovely weather today."})):
         assert response.json()["notice"].startswith("No instalment offer found")
+
+
+@pytest.mark.parametrize("text,name", [
+    ("₹79,900, 6 months EMI. Savings account interest rate 7% p.a.", "bank_rate"),
+    ("TV ₹45,000. Earn interest at 7.5% p.a. on our FD.", "bank_rate"),
+    ("$999, 12 months. Processing fee $5 per month.", "fee"),
+    ("$999, 12 months. Processing fee $5 per month.", "monthly_payment"),
+    ("$600. Annual fee $39.", "fee"),
+    ("Course fee ₹50,000. 10 EMIs.", "fee"),
+    ("Phone ₹30,000. Save ₹3,000 exchange bonus.", "cash_discount"),
+    ("Phone ₹30,000. Save ₹1,500 with HDFC card cashback.", "cash_discount"),
+    ("Solar ₹2 lakh. Subsidy: save ₹78,000.", "cash_discount"),
+    ("Fridge ₹25,000 with 12 months warranty.", "months"),
+    ("TV $500 with 12 months free service.", "months"),
+    ("TV $500 with a 12-month subscription.", "months"),
+    ("Plan ₹12,000. Free for first 3 months.", "months"),
+    ("Watch $399. 3, 6, or 12 months.", "months"),
+])
+def test_unrelated_values_are_not_stated(text, name):
+    assert extract(text)["fields"][name]["status"] != "stated"
+
+
+@pytest.mark.parametrize("text", [
+    "TV $500, 12 months interest free.",
+    "₹20,000, 12 months no cost EMI with free delivery.",
+    "$900 sofa, 12 months, free installation.",
+])
+def test_plan_length_still_stated(text):
+    assert extract(text)["fields"]["months"]["value"] == 12

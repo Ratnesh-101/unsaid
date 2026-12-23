@@ -64,13 +64,17 @@ def _flows(market, price, months, values, fixed_payment=False):
     fee = values["fee"]
     if market == "IN":
         if fixed_payment:
-            monthly = values["monthly_payment"]
-            outflows = [monthly] * months
-            outflows[0] += fee * (1 + engine.GST)
-            rows = [{"month": m + 1, "balance_start": max(price - monthly * m, 0.0),
-                     "interest_accrued": 0.0, "payment": monthly,
-                     "balance_end": max(price - monthly * (m + 1), 0.0)}
-                    for m in range(months)]
+            # the stated instalment already carries the interest; GST on that interest is charged on top
+            monthly, balance = values["monthly_payment"], float(price)
+            outflows, rows = [], []
+            for m in range(months):
+                interest = balance * values["bank_rate"] / 12
+                paid = monthly + engine.GST * interest + (fee * (1 + engine.GST) if m == 0 else 0)
+                after = max(balance - max(monthly - interest, 0.0), 0.0)
+                outflows.append(paid)
+                rows.append({"month": m + 1, "balance_start": balance, "interest_accrued": interest,
+                             "payment": paid, "balance_end": after})
+                balance = after
             return outflows, rows
         plan = engine.india_schedule(price, months, fee, values["bank_rate"])
         return plan["outflows"], plan["rows"]
@@ -162,7 +166,13 @@ def evaluate(offer, known=None, overrides=None, points=5):
     fixed_payment = market == "IN" and monthly is not None and monthly * months > price + months
     underpaid = waived and monthly is not None and monthly * months < price - 0.01 * months
     if fixed_payment:
-        warnings.append("GST on the interest embedded in the fixed monthly payments is not included in these figures.")
+        warnings.append("The stated instalments total more than the price, so this is not no-cost. GST on the "
+                        "interest is estimated from the bank rate shown or assumed.")
+    overpaid = waived and monthly is not None and monthly * months > price + 0.01 * months
+    if overpaid:
+        warnings.append(
+            f"Stated monthly_payment of {monthly} over {months} months totals {monthly * months:.2f}, more than the "
+            f"price of {price:.2f}. The extra may be a fee or you may finish early, so the verdict is cant_tell.")
     if underpaid:
         warnings.append(
             f"Stated monthly_payment of {monthly} over {months} months totals {monthly * months:.2f}, "
@@ -174,8 +184,6 @@ def evaluate(offer, known=None, overrides=None, points=5):
         if waived and name in ("apr", "monthly_payment"):
             continue
         if market == "IN" and name == "monthly_payment" and not fixed_payment:
-            continue
-        if fixed_payment and name == "bank_rate":
             continue
         if name in given:
             grid[name] = [given[name]]
@@ -240,7 +248,7 @@ def evaluate(offer, known=None, overrides=None, points=5):
 
     advantages = [s["advantage"] for s in scenarios]
     verdict = _verdict(advantages)
-    if underpaid:
+    if underpaid or overpaid:
         verdict = "cant_tell"
     result = {"verdict": verdict, "share_pay_now": sum(a > TOLERANCE for a in advantages) / len(advantages)}
     for label, field in (("advantage", "advantage"), ("charges", "charges"), ("discount", "discount"),

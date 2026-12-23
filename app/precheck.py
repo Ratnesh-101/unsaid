@@ -128,6 +128,8 @@ def _effect(market, term, values):
     if market == "IN":
         terms = {"fee": 0, "bank_rate": 0, "cash_discount": 0}
         terms[term] = None
+        if term == "bank_rate":
+            terms["monthly_payment"] = values.get("monthly_payment")
     else:
         if values.get("interest_type") == "waived" and term in ("apr", "monthly_payment"):
             return _none("Not computable: this model has no cost rule for this term when interest is waived.")
