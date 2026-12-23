@@ -16,3 +16,7 @@ Splits:
 - Tune ranges, prompts and parsers on `dev` only. The held-out file is read only by `python -m bench.run --heldout`. Run it once, after everything is frozen, and report that run whatever it shows. If anything is changed afterwards, those offers no longer count as held out.
 
 These offers score extraction only (field F1, missing-term recall). Cost and decision accuracy would need the true value of every undisclosed term, which the ad does not give.
+
+## The quick way
+
+`python -m bench.collect list` shows the development slots. `fill dev-01` asks for each item and saves only a slot that passes the checks. A second person runs `confirm dev-01`, and only then does the offer count. `score` compares the readers on confirmed offers (`--model` allows live model calls). Nothing is pre-filled.
