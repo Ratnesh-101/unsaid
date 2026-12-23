@@ -347,7 +347,7 @@ function numButton(text, label, which) {
   return h('button', {
     type: 'button', class: 'num', 'aria-haspopup': 'dialog',
     'aria-label': text + ', ' + label + '. Show cash flows and source',
-    onclick: () => openDetail(label, text, which),
+    onclick: e => { e.currentTarget.focus({ preventScroll: true }); openDetail(label, text, which); },
   }, text);
 }
 

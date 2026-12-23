@@ -75,6 +75,9 @@ mark { background: transparent; color: inherit; border-bottom: 3px solid var(--b
 .slot[data-state="missing"] .blank input, .slot[data-state="missing"] .blank select { background: var(--mark); border: 2px dashed var(--ink); }
 .slot[data-state="ambiguous"] .blank input, .slot[data-state="ambiguous"] .blank select { background: repeating-linear-gradient(135deg, var(--mark) 0 6px, var(--sheet) 6px 12px); border: 2px dotted var(--red); }
 .slot[data-state="answer"] .blank input, .slot[data-state="answer"] .blank select { color: var(--blue); border-bottom: 3px double var(--blue); font-style: italic; }
+/* Safari paints native selects over the blank's highlight */
+.blank select { -webkit-appearance: none; appearance: none; padding-right: 1.8em; }
+.blank:has(select)::after { content: "▾" / ""; margin-left: -1.6em; width: 1.35em; pointer-events: none; }
 ::placeholder { color: var(--muted); opacity: 1; }
 .source { margin: 4px 0 0; font-size: .82rem; color: var(--muted); }
 .source b { font: 700 .72rem var(--mono); text-transform: uppercase; letter-spacing: .06em; border: 1px solid currentColor; padding: 0 4px; margin-right: 6px; color: var(--ink); }
@@ -122,6 +125,8 @@ mark { background: transparent; color: inherit; border-bottom: 3px solid var(--b
 .choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .answer-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .answer-row label { flex: 1 1 10rem; font-size: .85rem; }
+/* under 16px, iOS zooms the page when the field is focused */
+.answer-row input { font-size: 1rem; }
 .idk { border-style: dashed; }
 .question > .idk, .question form + .idk { margin-top: 10px; }
 .answered { padding: 0; list-style: none; }
@@ -181,5 +186,5 @@ th, td { border-bottom: 1px dotted var(--rule); padding: 4px 8px; text-align: ri
   .report { border: 0; padding: 0; margin: 0; }
   .report:focus, .report:focus-visible { outline: none; }
   .report .term, .report section > div { break-inside: avoid; }
-  .report a::after { content: " (" attr(href) ")"; }
+  .report a:not(.url)::after { content: " (" attr(href) ")"; }
 }

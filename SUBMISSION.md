@@ -7,5 +7,5 @@ Deadline as reported by search results, to confirm on the rules tab: 10 January 
 - [ ] Paste `DEVPOST.md` into the form, section by section.
 - [ ] Add the repository link: https://github.com/Ratnesh-101/unsaid
 - [ ] Hand-check offers with `bench/offers/WORKSHEET.md`, copy them into `dev.json`, run `python -m bench.run`, and update the two write-ups.
-- [ ] Try the app on a real phone.
+- [ ] Try the app on a real phone (WebKit and Firefox engines were checked on a PC, not real devices).
 - [ ] Check your model quota, or leave the key unset (samples and the pattern reader still work).

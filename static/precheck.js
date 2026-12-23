@@ -48,7 +48,7 @@ const isLink = url => /^https?:\/\//i.test(url || '');
 
 function provenance(a) {
   return ['Status: ' + (a.status || 'unverified') + '. ',
-    isLink(a.source_url) ? h('span', {}, 'Source: ', h('a', { href: a.source_url, rel: 'noopener noreferrer' }, a.source_url), '. ') : 'No source link. '];
+    isLink(a.source_url) ? h('span', {}, 'Source: ', h('a', { class: 'url', href: a.source_url, rel: 'noopener noreferrer' }, a.source_url), '. ') : 'No source link. '];
 }
 
 function shown(name, v, market) {
@@ -108,7 +108,7 @@ function effectText(item, market) {
     const button = h('button', {
       type: 'button', class: 'num', 'aria-haspopup': 'dialog',
       'aria-label': part + ', ' + side + 'est effect. Show assumed range and cash flows',
-      onclick: () => openDetail(item, part, side, market),
+      onclick: e => { e.currentTarget.focus({ preventScroll: true }); openDetail(item, part, side, market); },
     }, part);
     // the print stylesheet hides buttons; these carry the amounts
     button.style.setProperty('display', 'inline', 'important');
