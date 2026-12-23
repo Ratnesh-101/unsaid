@@ -142,3 +142,41 @@ def test_non_offer_text_all_fields_missing():
         assert field.get("status") == "missing", (
             f"non-offer text: field {key!r} must be missing, got {field!r}"
         )
+
+
+@pytest.mark.parametrize("text", [
+    "$1,200 sofa. Interest waived if balance cleared within 12 months. 29.99% APR",
+    "$1,200 sofa, 12 months. No interest ever, if you pay off within 12 months.",
+    "$1,200, 12 months. Interest is waived. Must pay the whole balance or retroactive interest applies.",
+])
+def test_conditional_interest_is_never_read_as_waived(text):
+    assert extract(text)["fields"]["interest_type"]["value"] != "waived"
+
+
+@pytest.mark.parametrize("text,name", [
+    ("Phone ₹60,000. No processing fee for HDFC cards. Other cards pay a processing fee of ₹499.", "fee"),
+    ("Sofa $1,200. APR is between 9.99% and 29.99%.", "apr"),
+    ("Phone ₹20,000 down payment, 6 months EMI.", "price"),
+    ("TV ₹60,000. 3/6/12 months EMI.", "months"),
+])
+def test_qualified_values_are_not_stated(text, name):
+    assert extract(text)["fields"][name]["status"] != "stated"
+
+
+def test_suffixes_and_speed():
+    import time
+    assert extract("Car kit ₹1.5 Lakhs, 12 months")["fields"]["price"]["value"] == 150000
+    for text in ("0" * 10000, "₹1," * 3333, "$1 " * 3333):
+        start = time.perf_counter()
+        extract(text)
+        assert time.perf_counter() - start < 1.5
+
+
+def test_keyless_non_offer_says_no_offer_found(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    client = TestClient(app)
+    for response in (client.post("/api/extract", files={"text": (None, "Lovely weather today.")}),
+                     client.post("/api/precheck", json={"text": "Lovely weather today."})):
+        assert response.json()["notice"].startswith("No instalment offer found")

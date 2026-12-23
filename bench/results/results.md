@@ -6,7 +6,7 @@
 Ground truth is our own engine applied to the hidden true values. These numbers measure behaviour on synthetic cases only, NOT real-world accuracy. Circularity: the ad text is rendered from a few templates, which flatters parsers (the regex parser and the templates were written together), and the engine scores itself.
 Price, months are given to every method as the buyer's inputs. Simulated users answer questions with the true value.
 
-- Our model extractor: NOT RUN (saved outputs for 48 of 200 cases; needs a key and --model). Downstream rows use the regex parser's extraction, so they compare missing-term handling and question choice only.
+- Our model extractor: NOT RUN (saved outputs for 103 of 200 cases; needs a key and --model). Downstream rows use the regex parser's extraction, so they compare missing-term handling and question choice only.
 - Model asked directly: NOT RUN (needs GEMINI_API_KEY and --model).
 
 ### Extraction
@@ -24,7 +24,7 @@ Cost error and range width are fractions of the price. Accuracy counts "can't te
 | method | questions | cost error | decision accuracy | forced-choice accuracy | wrong | range coverage | range width |
 |---|---|---|---|---|---|---|---|
 | ours | 0 | 0.0622 | 1.0% | 60.0% | 0.0% | 95.0% | 0.2664 |
-| ours | 1 | 0.0469 | 12.0% | 76.5% | 0.0% | 96.5% | 0.1990 |
+| ours | 1 | 0.0469 | 12.0% | 76.0% | 0.0% | 96.5% | 0.1990 |
 | missing=0 | 0 | 0.1121 | 43.0% | - | 43.0% | - | - |
 | midpoint fill | 0 | 0.0776 | 63.0% | - | 31.5% | - | - |
 | always ask cash price | 0 | 0.0622 | 1.0% | 60.0% | 0.0% | 95.0% | 0.2664 |
@@ -48,7 +48,7 @@ Cost error and range width are fractions of the price. Accuracy counts "can't te
 | ours | at0 accuracy | 200 | 1.0% | 0.3%..3.6% |
 | ours | at0 forced accuracy | 200 | 60.0% | 53.1%..66.5% |
 | ours | at1 accuracy | 200 | 12.0% | 8.2%..17.2% |
-| ours | at1 forced accuracy | 200 | 76.5% | 70.2%..81.8% |
+| ours | at1 forced accuracy | 200 | 76.0% | 69.6%..81.4% |
 | ours | decided | 200 | 53.5% | 46.6%..60.3% |
 | ours | accuracy (all) | 200 | 51.5% | 44.6%..58.3% |
 | ours | accuracy when decided | 107 | 96.3% | 90.8%..98.5% |

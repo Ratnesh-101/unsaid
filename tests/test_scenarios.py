@@ -90,7 +90,7 @@ def test_nothing_known():
     json.dumps(r, allow_nan=False)
 
     u = scenarios.evaluate(US)
-    assert u["n_scenarios"] == 2 * 5 * 5 * 5 * 5 * 9
+    assert u["n_scenarios"] == 2 * 5 * 5 * 6 * 5 * 9  # monthly payment adds a point just short of full
     assert u["unknowns"] == ["interest_type", "apr", "fee", "monthly_payment", "cash_discount", "alt_choice"]
     json.dumps(u, allow_nan=False)
 
@@ -224,3 +224,9 @@ def test_long_us_plan_can_still_charge_deferred_interest():
 def test_short_indian_instalment_is_flagged_not_silently_ignored():
     r = scenarios.evaluate(offer(IN, monthly_payment=9000))
     assert any("does not add up" in w for w in r["warnings"])
+
+
+def test_payment_just_short_of_full_is_tested():
+    offer_ = {"market": "US", "price": 1000, "months": 12,
+              "terms": {"interest_type": "deferred", "apr": 0.27, "fee": 0, "cash_discount": 684.56}}
+    assert scenarios.evaluate(offer_, {"alt_rate": 3})["verdict"] == "cant_tell"

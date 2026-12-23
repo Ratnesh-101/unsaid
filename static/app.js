@@ -114,6 +114,8 @@ async function api(url, options) {
 
 function loadOffer(data, imageUrl) {
   state.seq++;
+  $('quick-notice').textContent = data.notice || '';
+  $('quick-notice').hidden = !data.notice;
   state.offer = { market: data.market, fields: data.fields || {}, adText: data.ad_text, imageUrl };
   Object.assign(state, { answers: {}, skipped: new Set(), overrides: {}, result: null, baseline: null, scale: 0 });
   $('output').hidden = true;

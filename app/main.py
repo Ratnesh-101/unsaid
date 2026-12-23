@@ -137,10 +137,9 @@ def _check_text(text):
 
 
 def _with_notice(result):
-    if "notice" in result:
-        return result
     if all(result["fields"][name]["status"] != "stated" for name in ("price", "months")):
-        result["notice"] = "No instalment offer found in this input."
+        found = "No instalment offer found in this input."
+        result["notice"] = f"{found} {result['notice']}" if "notice" in result else found
     return result
 
 
@@ -217,4 +216,5 @@ def api_precheck(body: Precheck):
     text = _check_text(body.text)
     result = _run_extract(text=text)
     report = build_report(result, text)
+    result = _with_notice(result)
     return {**report, "notice": result["notice"]} if "notice" in result else report

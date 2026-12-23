@@ -43,7 +43,7 @@ python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt && 
 
 Then open <http://127.0.0.1:8000>. The Windows line was tested on a copy of the project on Windows 11 with Python 3.13. GitHub Actions installs the requirements and runs the tests and the offline benchmark on Linux, macOS and Windows (browser tests skipped there). The macOS / Linux run line itself, which starts the server, has not been tried.
 
-Tests (`327 passed`):
+Tests: `337 passed` with `requirements-dev.txt` and Edge; with only `requirements.txt` the browser tests are skipped.
 
 ```powershell
 .venv\Scripts\python -m pytest -q
@@ -88,6 +88,9 @@ The model only extracts terms. All arithmetic is plain Python.
 ```mermaid
 flowchart LR
   A["Offer text or screenshot"] -->|needs key| X["extract.py + vision.py<br/>(Gemini: terms only)"]
+  A -->|pasted text, no key| R["regex_reader.py"]
+  R --> C
+  R --> P
   S["Saved sample offers"] --> C
   X --> C["User checks and corrects terms"]
   C --> E["scenarios.py<br/>grid + question picker"]
@@ -103,6 +106,7 @@ flowchart LR
 |---|---|
 | `app/main.py` | FastAPI routes and upload limits |
 | `app/vision.py` | The only call to a model provider |
+| `app/regex_reader.py` | Pattern reader for pasted text when there is no key |
 | `app/extract.py` | Prompt, schema and validation of extracted terms |
 | `app/engine.py` | Schedules, present value, break-even, APR |
 | `app/scenarios.py` | Scenario grid, verdict, question picker |
@@ -116,7 +120,7 @@ There is no database and no account system.
 
 Each extracted term is marked `stated`, `missing` or `ambiguous`. For pasted text, a term counts as stated only if the model's quoted snippet appears word for word in the ad. For a screenshot there is no text to match against, so check those values yourself.
 
-Privacy: when you use your own offer, its text or image is sent to Google's Gemini API (the request sets `store: false`). The app keeps uploads in memory and does not save them. Do not upload anything with personal data.
+Privacy: when a model key is set, your own offer's text or image is sent to Google's Gemini API (the request sets `store: false`). Without a key, pasted text is read on the server by a pattern reader and is not sent to Google. Uploads are not stored.
 
 ## Data sources
 
@@ -230,7 +234,7 @@ Estimates and decisions (extraction: regex parser):
 | method | questions | cost error | decision accuracy | forced-choice accuracy | wrong | range coverage | range width |
 |---|---|---|---|---|---|---|---|
 | ours | 0 | 0.0622 | 1.0% | 60.0% | 0.0% | 95.0% | 0.2664 |
-| ours | 1 | 0.0469 | 12.0% | 76.5% | 0.0% | 96.5% | 0.1990 |
+| ours | 1 | 0.0469 | 12.0% | 76.0% | 0.0% | 96.5% | 0.1990 |
 | missing=0 | 0 | 0.1121 | 43.0% | - | 43.0% | - | - |
 | midpoint fill | 0 | 0.0776 | 63.0% | - | 31.5% | - | - |
 | always ask cash price | 0 | 0.0622 | 1.0% | 60.0% | 0.0% | 95.0% | 0.2664 |
@@ -256,7 +260,7 @@ Our ranges by whether the case has an out-of-range true value:
 
 #### 72 synthetic cases (model extraction, seed 20261222)
 
-72 cases, seed 20261222; 22 have at least one true value outside the generator's in-range bounds. Extraction uses the Gemini API model `gemini-3.5-flash-lite`; 0 of 72 calls failed, and failures count as nothing extracted. "Model asked directly" answered 48 of 48; unanswered count as not correct. `bench/saved/direct` holds 168 saved replies, but 72 cases are reported in [`bench/results/results_model.md`](bench/results/results_model.md).
+72 cases, seed 20261222; 22 have at least one true value outside the generator's in-range bounds. Extraction uses the Gemini API model `gemini-3.5-flash-lite`; 0 of 72 calls failed, and failures count as nothing extracted. "Model asked directly" answered 72 of 72; unanswered count as not correct. `bench/saved/direct` holds 168 saved replies, but 72 cases are reported in [`bench/results/results_model.md`](bench/results/results_model.md).
 
 Extraction:
 
@@ -305,21 +309,21 @@ Estimates and decisions (extraction: regex parser):
 
 | method | questions | cost error | decision accuracy | forced-choice accuracy | wrong | range coverage | range width |
 |---|---|---|---|---|---|---|---|
-| ours | 0 | 0.0658 | 0.5% | 66.5% | 0.0% | 96.5% | 0.2748 |
-| ours | 1 | 0.0537 | 11.5% | 78.0% | 0.0% | 96.0% | 0.2033 |
+| ours | 0 | 0.0658 | 0.5% | 65.5% | 0.0% | 96.5% | 0.2748 |
+| ours | 1 | 0.0538 | 11.5% | 78.5% | 0.0% | 96.0% | 0.2040 |
 | missing=0 | 0 | 0.1170 | 41.5% | - | 46.5% | - | - |
 | midpoint fill | 0 | 0.0770 | 58.0% | - | 35.0% | - | - |
-| always ask cash price | 0 | 0.0658 | 0.5% | 66.5% | 0.0% | 96.5% | 0.2748 |
-| always ask cash price | 1 | 0.0565 | 6.5% | 71.5% | 0.0% | 99.5% | 0.2085 |
-| random question order | 0 | 0.0658 | 0.5% | 66.5% | 0.0% | 96.5% | 0.2748 |
-| random question order | 1 | 0.0523 | 8.0% | 70.5% | 0.0% | 96.0% | 0.2064 |
+| always ask cash price | 0 | 0.0658 | 0.5% | 65.5% | 0.0% | 96.5% | 0.2748 |
+| always ask cash price | 1 | 0.0565 | 6.5% | 71.0% | 0.0% | 99.5% | 0.2085 |
+| random question order | 0 | 0.0658 | 0.5% | 65.5% | 0.0% | 96.5% | 0.2748 |
+| random question order | 1 | 0.0523 | 8.0% | 70.0% | 0.0% | 96.0% | 0.2064 |
 | model asked directly | 0 | not run | not run | not run | not run | not run | not run |
 
 Questions needed for a definite verdict:
 
 | method | decided | mean questions when decided | accuracy (all) | accuracy when decided |
 |---|---|---|---|---|
-| ours | 61.0% | 2.39 | 61.0% | 100.0% |
+| ours | 61.0% | 2.43 | 61.0% | 100.0% |
 | always ask cash price | 6.5% | 0.92 | 6.5% | 100.0% |
 | random question order | 57.5% | 2.73 | 57.5% | 100.0% |
 
@@ -353,7 +357,7 @@ Where a baseline beats us (averages), seed-20261301 200-case run:
 - `missing=0` beats us on decision accuracy, 0 questions: 0.4150 vs 0.0050
 - `midpoint fill` beats us on decision accuracy, 0 questions: 0.5800 vs 0.0050
 - `always ask cash price` beats us on range coverage, 1 question: 0.9950 vs 0.9600
-- `random question order` beats us on cost error / price, 1 question: 0.0523 vs 0.0537
+- `random question order` beats us on cost error / price, 1 question: 0.0523 vs 0.0538
 
 **Real offers:** not run. 0 of 25 development slots are filled, and the held-out set has not been read. See [`bench/offers/COLLECTING.md`](bench/offers/COLLECTING.md) for what to collect. No real-world accuracy is claimed.
 

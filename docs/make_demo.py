@@ -128,15 +128,13 @@ def show_home(page: Page, base: str) -> None:
 
 def pick_answer(prompt: str) -> str:
     """Map a question's wording to a sensible demo answer."""
-    if "month" in prompt:
-        return "24"
-    if "rate" in prompt or "apr" in prompt:
-        return "10"
-    if "payment" in prompt:
-        return "200"
-    if "fee" in prompt:
-        return "0"
-    return "500"
+    if "each month" in prompt:
+        return "100"
+    if "apr" in prompt or "rate" in prompt:
+        return "29.99"
+    if "less would you pay" in prompt:
+        return "50"
+    return "0"
 
 
 def answer_questions(page: Page, deadline: float) -> None:
@@ -211,8 +209,11 @@ def show_precheck(page: Page, base: str) -> None:
 
     submitted = time.monotonic()
     page.click("#pre-form button[type='submit']")
-    try_wait_visible(page, "#report", 15_000)  # ~5s to read the report
-    pause_rest_of(page, 5_000, submitted)
+    try_wait_visible(page, "#report", 15_000)
+    pause_rest_of(page, 2_500, submitted)
+    for _ in range(6):  # scroll through the report
+        page.mouse.wheel(0, 420)
+        page.wait_for_timeout(1_300)
 
 
 def hold_for_target_length(page: Page, started: float) -> None:

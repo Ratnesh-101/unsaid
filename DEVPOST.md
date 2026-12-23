@@ -19,7 +19,7 @@
 - **Scenario grid.** `app/scenarios.py` enumerates evenly spaced values for each unknown term, using the ranges in `data/assumptions.v1.json`, and weights every combination equally. The output is labelled as weighting, not probability.
 - **Validation.** Model output is checked against a schema, snippets must appear in the pasted text, out-of-range values are dropped, and a discount at or above the price is marked ambiguous.
 - **Web layer.** FastAPI in `app/main.py`, with plain HTML, CSS, JavaScript and inline SVG in `static/`. No frontend framework and no database.
-- **Tests.** pytest suites in `tests/` cover the engine, scenarios, extraction, API and benchmark code. Test result: `327 passed` (from `python -m pytest -q`).
+- **Tests.** pytest suites in `tests/` cover the engine, scenarios, extraction, API and benchmark code. Test result: `337 passed` with the browser tests (`requirements-dev.txt` and Edge); without them the browser tests are skipped. GitHub Actions runs the other tests and the offline benchmark on Linux, macOS and Windows. Without a model key, pasted text is read by a simple pattern reader; check every value.
 - **Benchmark harness.** `bench/` compares the extractor, a regex parser and simple baselines on a synthetic set, and saves direct model replies under `bench/saved/direct`.
 
 ## Challenges

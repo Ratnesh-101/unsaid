@@ -3,7 +3,7 @@ import math
 
 from app import assumptions, engine
 
-WEIGHTING = "Every combination of evenly spaced values is weighted equally. These shares are not probabilities."
+WEIGHTING = "Every combination of evenly spaced values (plus, for an unknown monthly payment, one just short of paying in full) is weighted equally. These shares are not probabilities."
 ORDER = {
     "IN": ("fee", "bank_rate", "monthly_payment", "cash_discount", "alt_choice"),
     "US": ("interest_type", "apr", "fee", "monthly_payment", "cash_discount", "alt_choice"),
@@ -53,7 +53,11 @@ def _assumed_values(name, entry, default_low, price, months, points):
         if not edited:
             low = min(low, 0.5 * price / months, math.inf if high is None else high)
         high = max(price / months, low) if high is None else high
-    return _spread(low, high, points)
+    values = _spread(low, high, points)
+    edge = price / months - 0.010001
+    if name == "monthly_payment" and low < edge < high:
+        values = sorted(values + [edge])
+    return values
 
 
 def _flows(market, price, months, values, fixed_payment=False):
