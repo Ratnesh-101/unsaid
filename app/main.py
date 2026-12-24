@@ -21,7 +21,7 @@ from app.scenarios import evaluate
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "static"
 SAMPLES = ROOT / "data" / "samples"
-SAMPLE_IDS = ("us-deferred", "in-nocost", "disclosed-cheap")
+SAMPLE_IDS = ("in-nocost", "us-deferred", "disclosed-cheap")
 MAX_FILE = 5 * 1024 * 1024
 MAX_TEXT = 10_000
 MAX_BODY = MAX_FILE + 64 * 1024

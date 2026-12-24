@@ -37,3 +37,14 @@ def test_phone_arrival_button_does_not_cover_the_gap(browser, server_url, width,
         assert hole["y"] + hole["height"] <= button["y"] - 4
     finally:
         page.close()
+
+
+def test_the_phone_offer_loads_first(browser, server_url):
+    page = browser.new_page()
+    try:
+        page.goto(server_url + "/")
+        page.wait_for_function("() => !document.querySelector('#confirm').disabled")
+        assert page.locator("#samples button").first.get_attribute("aria-pressed") == "true"
+        assert "Phone" in page.locator("#samples button").first.inner_text()
+    finally:
+        page.close()

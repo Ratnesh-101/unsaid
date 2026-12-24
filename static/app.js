@@ -964,7 +964,7 @@ $('own-form').addEventListener('submit', async e => {
     for (const sample of samples) {
       $('samples').append(h('button', { type: 'button', 'data-id': sample.id, 'aria-pressed': 'false', onclick: () => pickSample(sample.id) }, ...ticketTitle(sample.title)));
     }
-    const first = samples.find(x => x.id === 'us-deferred') || samples.find(x => x.default) || samples[0];
+    const first = samples.find(x => x.default) || samples[0];
     if (first) await pickSample(first.id);
   } catch (e) {
     fail('Could not load the sample offers: ' + e.message);
