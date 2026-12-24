@@ -6,11 +6,14 @@
   python -m bench.collect score [--model]
 
 Nothing is pre-filled. The held-out file is never opened.
+An unfinished fill is kept as a draft in bench/offers/drafts and never counts as an offer.
 """
 import argparse
 import datetime
 import json
+import math
 import random
+import re
 
 from app import regex_reader
 from bench import baselines, realset, run, stats
@@ -21,6 +24,9 @@ STATUS = {"s": "stated", "m": "missing", "a": "ambiguous"}
 MONEY_HINT = "a number"
 HINT = {"bank_rate": "a fraction, 16% is 0.16", "apr": "a fraction, 29.99% is 0.2999",
         "interest_type": "deferred or waived", "months": "a whole number"}
+RATES = ("bank_rate", "apr")
+CURRENCY = {"IN": "₹", "US": "$"}
+REDO_AD = "!ad"
 
 
 def path():
@@ -39,20 +45,101 @@ def find(offers, slot):
     raise SystemExit(f"no development slot called {slot}")
 
 
-def paste(ask, say):
+def draft_path(slot):
+    return realset.DIR / "drafts" / f"{slot}.json"
+
+
+def keep(slot, state):
+    draft_path(slot).parent.mkdir(exist_ok=True)
+    draft_path(slot).write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def paste(ask, say, lines, on_line):
     say("Paste the ad text exactly, footnotes included. End with a line holding only a full stop.")
-    lines = []
-    while (line := ask("")) != ".":
-        lines.append(line)
-    return "\n".join(lines).strip()
+    while True:
+        while (line := ask("")) != ".":
+            lines.append(line)
+            on_line()
+        if text := "\n".join(lines).strip():
+            return text
+        say("The ad text is empty.")
+        lines.clear()
 
 
-def number(raw):
+def number(raw, name="", market=""):
+    """Return (value, problem). Rates are fractions; a % sign is only read for rate fields."""
+    text = raw.strip()
+    if market and text.startswith(CURRENCY[market]) and name not in RATES + ("months",):
+        text = text[1:].strip()
+    percent = text.endswith("%")
+    if percent:
+        if name not in RATES:
+            return None, "a percentage only fits a rate field"
+        text = text[:-1].strip()
+    if "," in text and not re.fullmatch(r"\d{1,3}(,\d{2,3})*(\.\d+)?", text):
+        return None, "check where the commas are"
     try:
-        value = float(raw.replace(",", ""))
+        value = float(text.replace(",", ""))
     except ValueError:
-        return raw
-    return int(value) if value == int(value) else value
+        return None, "that is not a number"
+    if not math.isfinite(value) or value < 0:
+        return None, "give a number of 0 or more"
+    if percent:
+        value = round(value / 100, 10)
+    if name in RATES and value > 1:
+        return None, "give a fraction (16% is 0.16) or add the % sign"
+    if name == "months" and (value < 1 or value != int(value)):
+        return None, "give a whole number of months"
+    return (int(value) if value == int(value) else value), None
+
+
+def value_for(name, market, ask, say):
+    while True:
+        raw = ask(f"  value ({HINT.get(name, MONEY_HINT)}): ").strip()
+        if name == "interest_type":
+            if raw.lower() in ("deferred", "waived"):
+                return raw.lower()
+            say("  Type deferred or waived.")
+            continue
+        value, problem = number(raw, name, market)
+        if problem:
+            say(f"  Not accepted: {problem}.")
+        elif raw == str(value) or ask(f"  read as {value}, correct? [y/N] ").strip().lower() == "y":
+            return value
+
+
+def snippet_for(status, draft, ask, say):
+    """Return the quoted words, or REDO_AD when the ad text itself needs typing again."""
+    while True:
+        words = ask(f"  exact words from the ad (or {REDO_AD} to paste the ad again): ").strip()
+        if words == REDO_AD:
+            return REDO_AD
+        if status != "s":
+            return words or None
+        if words and " ".join(words.split()) in " ".join(draft["ad_text"].split()):
+            return words
+        say("  A stated term needs words that are in the ad text.")
+
+
+def required(prompt, ask, say):
+    while not (answer := ask(prompt).strip()):
+        say("This cannot be empty.")
+    return answer
+
+
+def resume(slot, offer, ask, say):
+    if not draft_path(slot).exists():
+        return None
+    try:
+        state = json.loads(draft_path(slot).read_text(encoding="utf-8"))
+        if state["offer"]["id"] != slot or state["offer"]["market"] != offer["market"]:
+            raise ValueError
+    except (ValueError, KeyError, TypeError):
+        say(f"The draft for {slot} cannot be read, so it is ignored.")
+        return None
+    if ask(f"Resume the draft for {slot}? [Y/n] ").strip().lower() == "n":
+        return None
+    return state
 
 
 def fill(slot, ask=input, say=print):
@@ -60,32 +147,53 @@ def fill(slot, ask=input, say=print):
     offer = find(offers, slot)
     if not realset.is_empty(offer) and ask(f"{slot} already has content. Overwrite? [y/N] ").lower() != "y":
         return False
-    draft = json.loads(json.dumps(offer))
-    say(f"{slot}: market {draft['market']}")
-    for key in ("url", "source_title", "offer_date"):
-        draft[key] = ask(f"{key}: ").strip()
-    draft["collected_on"] = datetime.date.today().isoformat()
-    draft["filled_by"] = ask("your name: ").strip()
-    draft["checked_by"] = draft["checked_on"] = ""
-    draft["ad_text"] = paste(ask, say)
-    for name in FIELDS[draft["market"]]:
+    state = resume(slot, offer, ask, say)
+    if state is None:
+        draft = json.loads(json.dumps(offer))
+        for key in realset.META:
+            draft[key] = ""
+        for name in draft["fields"]:
+            draft["fields"][name] = {"status": "", "value": None, "snippet": None}
+        draft.pop("filled_by", None)
+        state = {"offer": draft, "ad_lines": []}
+    draft = state["offer"]
+    say(f"{slot}: market {draft['market']}. Every answer is saved as you go; Ctrl+C stops and keeps the draft.")
+    for key in ("url", "source_title", "offer_date", "filled_by"):
+        if not draft.get(key):
+            draft[key] = required("your name: " if key == "filled_by" else f"{key}: ", ask, say)
+            keep(slot, state)
+    draft["collected_on"] = draft["collected_on"] or datetime.date.today().isoformat()
+    names = FIELDS[draft["market"]]
+    while True:
+        if not draft["ad_text"]:
+            draft["ad_text"] = paste(ask, say, state["ad_lines"], lambda: keep(slot, state))
+            keep(slot, state)
+        name = next((n for n in names if not draft["fields"][n]["status"]), None)
+        if name is None:
+            break
         status = ""
         while status not in STATUS:
             status = ask(f"{name}: [s]tated, [m]issing or [a]mbiguous? ").strip().lower()[:1]
         field = {"status": STATUS[status], "value": None, "snippet": None}
         if status == "s":
-            field["value"] = number(ask(f"  value ({HINT.get(name, MONEY_HINT)}): ").strip())
+            field["value"] = value_for(name, draft["market"], ask, say)
         if status != "m":
-            field["snippet"] = ask("  exact words from the ad: ").strip() or None
-        draft["fields"][name] = field
+            field["snippet"] = snippet_for(status, draft, ask, say)
+        if field["snippet"] == REDO_AD:
+            draft["ad_text"], state["ad_lines"] = "", []
+            for done in draft["fields"].values():
+                if done["snippet"]:
+                    done.update(status="", value=None, snippet=None)
+        else:
+            draft["fields"][name] = field
+        keep(slot, state)
     found = [p for p in realset.problems(draft) if p not in SECOND]
-    if not draft["filled_by"]:
-        found.append("your name is empty")
     if found:
-        say("Not saved:\n  " + "\n  ".join(found))
+        say("Not saved, the draft is kept:\n  " + "\n  ".join(found))
         return False
     offers[offers.index(offer)] = draft
     save(offers)
+    draft_path(slot).unlink(missing_ok=True)
     say(f"Saved {slot}. It counts once a second person runs: python -m bench.collect confirm {slot}")
     return True
 
@@ -195,7 +303,11 @@ def main(argv=None):
     if args.command in ("fill", "confirm"):
         if not args.slot:
             parser.error("give a slot, for example dev-01")
-        {"fill": fill, "confirm": confirm}[args.command](args.slot)
+        try:
+            {"fill": fill, "confirm": confirm}[args.command](args.slot)
+        except (KeyboardInterrupt, EOFError):
+            kept = draft_path(args.slot).exists()
+            print("\nStopped." + (f" Run fill {args.slot} again to resume." if kept else ""))
     elif args.command == "score":
         score(args.model)
     else:

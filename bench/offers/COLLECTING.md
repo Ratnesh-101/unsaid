@@ -19,4 +19,4 @@ These offers score extraction only (field F1, missing-term recall). Cost and dec
 
 ## The quick way
 
-`python -m bench.collect list` shows the development slots. `fill dev-01` asks for each item and saves only a slot that passes the checks. A second person runs `confirm dev-01`, and only then does the offer count. `score` compares the readers on confirmed offers (`--model` allows live model calls). Nothing is pre-filled.
+`python -m bench.collect list` shows the development slots. `fill dev-01` asks for each item, asks again for any answer it cannot accept, and saves only a slot that passes the checks. Answers are kept in a draft (`bench/offers/drafts/`, ignored by git), so you can stop with Ctrl+C and run `fill` again. A draft never counts as an offer. A second person runs `confirm dev-01`, and only then does the offer count. `score` compares the readers on confirmed offers (`--model` allows live model calls). Nothing is pre-filled.
