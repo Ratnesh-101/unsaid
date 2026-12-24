@@ -2,9 +2,10 @@
 import argparse
 import json
 import random
+from contextlib import contextmanager
 from pathlib import Path
 
-from app import regex_reader
+from app import extract, regex_reader
 from bench import baselines, run, stats
 from bench.fields import FIELDS
 
@@ -117,11 +118,43 @@ def readers(cases, live, model):
 MODEL_CASES = {"report": 100, "dev": 40}  # the free quota does not cover every case
 
 
+# Alternatives in the snippet check that match only report wordings: they were put there by someone who had read
+# those wordings, so the report rows with them are not held out.
+REPORT_ONLY = {
+    "price": ["voucher", "gift", "warranty", "insurance", r"subscri\w+", "or more", "saving", "knock"],
+    "fee": ["might", "var(?:y|ies)", "not exceeding", "applicability", "select cards?", "restocking"],
+    "cash_discount": ["voucher"], "bank_rate": ["deposits?", r"penal\w*"], "apr": ["deposits?"],
+    "monthly_payment": [r"subscri\w+", "warranty", "insurance"],
+}
+
+
+@contextmanager
+def without_report_words():
+    saved = dict(extract.NOT_ABOUT)
+    try:
+        for name, words in REPORT_ONLY.items():
+            pattern = extract.NOT_ABOUT[name]
+            for word in words:
+                for piece in (f"|{word}|", f":{word}|", f"|{word})"):
+                    if piece in pattern:
+                        pattern = pattern.replace(piece, {"|": "|", ":": ":", ")": ")"}[piece[0 if piece[0] == ":" else -1]], 1)
+                        break
+                else:
+                    raise ValueError(f"{word} is not in the {name} check")
+            extract.NOT_ABOUT[name] = pattern
+        yield
+    finally:
+        extract.NOT_ABOUT.clear()
+        extract.NOT_ABOUT.update(saved)
+
+
 def report(n=200, live=False):
     out = ["# Harder wording (synthetic)", "",
            "Ads are built from wordings a language model wrote without seeing any parser pattern; the truth is known by "
            "construction. This is not real-world accuracy. Price and months are left out of F1 and recall. "
-           "The snippet check in app/extract.py was developed on the dev wordings only, so read the report rows. "
+           "The developer read every wording, report half included, before writing the snippet check in app/extract.py, "
+           "and some of its words match only report wordings. The report rows are therefore not held out; the last "
+           "table removes those words. "
            "The model tables score all three readers on the same first cases.", ""]
     for split in ("report", "dev"):
         cases = generate(split, n)
@@ -130,6 +163,12 @@ def report(n=200, live=False):
             rows = [[name, *measure(part, found)] if found else [name, "not run", "-", "-", "-", "-"]
                     for name, found in readers(part, live, model) if model or name != "model"]
             out += [f"## {split} wordings, {title}, seed {SEEDS[split]}", ""] + run.table(HEADER, rows) + [""]
+    cases = generate("report", n)[:MODEL_CASES["report"]]
+    with without_report_words():
+        rows = [[name, *measure(cases, found)] if found else [name, "not run", "-", "-", "-", "-"]
+                for name, found in readers(cases, live, True) if name != "benchmark regex parser"]
+    out += [f"## report wordings, first {len(cases)} cases, without the check words that match only report wordings", ""]
+    out += run.table(HEADER, rows) + [""]
     return "\n".join(out)
 
 

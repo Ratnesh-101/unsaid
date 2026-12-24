@@ -1,6 +1,6 @@
 # Harder wording (synthetic)
 
-Ads are built from wordings a language model wrote without seeing any parser pattern; the truth is known by construction. This is not real-world accuracy. Price and months are left out of F1 and recall. The snippet check in app/extract.py was developed on the dev wordings only, so read the report rows. The model tables score all three readers on the same first cases.
+Ads are built from wordings a language model wrote without seeing any parser pattern; the truth is known by construction. This is not real-world accuracy. Price and months are left out of F1 and recall. The developer read every wording, report half included, before writing the snippet check in app/extract.py, and some of its words match only report wordings. The report rows are therefore not held out; the last table removes those words. The model tables score all three readers on the same first cases.
 
 ## report wordings, 200 cases, no model, seed 4202
 
@@ -31,4 +31,11 @@ Ads are built from wordings a language model wrote without seeing any parser pat
 | no-key reader | 0.228 | 100.0% | 0 | 0.0% | 0.0%..8.2% |
 | benchmark regex parser | 0.268 | 98.9% | 13 | 16.0% | 9.6%..25.5% |
 | model | 0.692 | 100.0% | 0 | 0.0% | 0.0%..3.5% |
+
+## report wordings, first 100 cases, without the check words that match only report wordings
+
+| reader | cost-term F1 | missing-term recall | false stated | share of stated values that are false | 95% Wilson |
+|---|---|---|---|---|---|
+| no-key reader | 0.199 | 99.0% | 2 | 1.2% | 0.3%..4.4% |
+| model | 0.669 | 95.1% | 10 | 3.3% | 1.8%..5.9% |
 

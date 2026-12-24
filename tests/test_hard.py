@@ -18,3 +18,21 @@ def test_every_stated_truth_is_written_in_its_ad():
 def test_lakh_grouping():
     assert hard.money("IN", 124999) == "₹1,24,999"
     assert hard.money("IN", 500) == "₹500"
+
+
+def test_report_only_words_really_are_absent_from_the_dev_wordings():
+    import re
+    bank = hard.templates()
+    text = {s: " ".join(x for k, v in bank.items() if k != "note" for x in v[s]) for s in ("dev", "report")}
+    for words in hard.REPORT_ONLY.values():
+        for word in words:
+            assert not re.search(word, text["dev"], re.I) and re.search(word, text["report"], re.I), word
+
+
+def test_removing_them_is_temporary():
+    from app import extract
+    before = dict(extract.NOT_ABOUT)
+    with hard.without_report_words():
+        assert extract.NOT_ABOUT != before and "restocking" not in extract.NOT_ABOUT["fee"]
+        assert "may" in extract.NOT_ABOUT["fee"]
+    assert extract.NOT_ABOUT == before
