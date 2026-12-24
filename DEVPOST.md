@@ -40,7 +40,7 @@ AI tools were also used to help write the code and text of this project.
 
 ## Results against baselines (synthetic only)
 
-**Reading terms.** Wording written by a language model that never saw the parsers; 100 cases, truth known by construction.
+**Reading terms.** Wording written by a language model that was not shown the parsers; we wrote its instructions and dropped the sentences that did not fit. 100 cases, truth known by construction.
 
 | reader | cost-term F1 | missing-term recall | false stated | share of stated values that are false | 95% Wilson |
 |---|---|---|---|---|---|
@@ -48,7 +48,7 @@ AI tools were also used to help write the code and text of this project.
 | benchmark regex parser | 0.255 | 91.6% | 77 | 29.4% | 24.2%..35.2% |
 | model | 0.691 | 100.0% | 0 | 0.0% | 0.0%..1.3% |
 
-The model is well ahead of both pattern readers. Before our snippet check, the same model replies held 10 false stated values (3.1%); after it, none.
+The model is well ahead of both pattern readers. The zeros under "false stated" are **not** a held-out result: our snippet check contains words from these very wordings. With those words removed the model states 10 false values (3.3%) and the no-key reader 2, and the model's F1 is 0.669.
 
 **Decisions.** 72 templated cases scored against our own engine, which is circular.
 

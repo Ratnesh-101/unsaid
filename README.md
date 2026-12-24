@@ -18,7 +18,7 @@ Three things to try:
 2. Pick the phone offer and tap an underlined number to see the cash flows and source behind it.
 3. Open `/precheck`, run a sample and print the one-page report.
 
-**Headline result (synthetic only):** on varied wording the model reads cost terms with F1 0.691, against 0.201 for our no-key pattern reader and 0.255 for a regex parser, and stated no false value in 100 cases. Its advantage is in reading, not in deciding: our decision method is not shown to beat simple rules.
+**Headline result (synthetic only):** on varied wording the model reads cost terms with F1 0.691, against 0.201 for our no-key pattern reader and 0.255 for a regex parser. It still states some values wrongly: 10 on 100 cases (3.3% of stated values) once words we copied from those test wordings are removed from our safety check. Its advantage is in reading, not in deciding: our decision method is not shown to beat simple rules.
 
 [Recorded walkthrough](docs/demo.webm) · [Benchmarks](docs/benchmark.md) · [Deploy steps](docs/deploy.md) · [Interview guide](docs/interview-guide.md)
 
@@ -225,7 +225,7 @@ For each unknown term, let `p` be the share of combinations where paying now is 
 
 All results are synthetic; no real offer has been measured. Full tables, baselines and method: [docs/benchmark.md](docs/benchmark.md).
 
-- **Reading terms** from wording written without sight of the parsers (first 100 report cases):
+- **Reading terms** from wording a language model wrote without being shown the parsers (first 100 report cases; the false-stated column for our readers is flattered, see [the caveat](docs/benchmark.md)):
 
 | reader | cost-term F1 | missing-term recall | false stated | share of stated values that are false | 95% Wilson |
 |---|---|---|---|---|---|

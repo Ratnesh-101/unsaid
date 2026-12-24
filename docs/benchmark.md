@@ -183,9 +183,11 @@ Where a baseline beats us (averages), seed-20261301 200-case run:
 **Real offers:** not run. 0 of 25 development slots are filled, and the held-out set has not been read. See [`bench/offers/COLLECTING.md`](../bench/offers/COLLECTING.md) for what to collect. No real-world accuracy is claimed.
 
 
-## Harder wording, written without sight of the parsers
+## Harder wording from a second writer
 
-`python -m bench.hard` builds ads from wordings a language model wrote when given only the meaning of each sentence type. The truth is known by construction. Even-numbered wordings were used to develop the snippet check; the rows below are from the other half. Cost-term F1 leaves out price and months. Full output, including the development half: [`bench/results/hard.md`](../bench/results/hard.md).
+`python -m bench.hard` builds ads from wordings a language model wrote when given only the meaning of each sentence type, never a parser pattern. It is not fully independent: the developer wrote those instructions, having seen the patterns, and removed the sentences whose label did not fit. The truth is known by construction. Cost-term F1 leaves out price and months. Full output: [`bench/results/hard.md`](../bench/results/hard.md).
+
+**The report half is not held out for the snippet check.** The developer read all the wordings before writing it, and some of its words match only report sentences. The last table below removes those words.
 
 All 200 report cases, no model:
 
@@ -203,7 +205,14 @@ The first 100 of them, all three readers:
 | model | 0.691 | 100.0% | 0 | 0.0% | 0.0%..1.3% |
 
 - The model reads far more of the terms than either pattern reader. Its F1 is still well below its figure on the templated set: varied wording is much harder.
-- **The snippet check.** A quote proves the words exist, not what they are about. `app/extract.py` now marks a value ambiguous when the quote's sentence is hedged or about something else. On the same saved model replies, without the check the model had 10 false stated values on these 100 cases (3.1%) and F1 0.686; with it, none and 0.691. Measured by scoring the replies with `app/extract.py` as of the commit before the check.
+- **The snippet check.** `app/extract.py` marks a value ambiguous when the quote's sentence is hedged or about something else. Its zero false values above owe to words taken from the test sentences. The same 100 cases with those words removed:
+
+| reader | cost-term F1 | missing-term recall | false stated | share of stated values that are false | 95% Wilson |
+|---|---|---|---|---|---|
+| no-key reader | 0.199 | 99.0% | 2 | 1.2% | 0.3%..4.4% |
+| model | 0.669 | 95.1% | 10 | 3.3% | 1.8%..5.9% |
+
+  The model's 10 false values there equal what the same replies gave with no check at all, so we cannot claim the check reduces false values on unseen wording. Removing words is not the same as never having read the sentences; a clean measurement needs new wordings that nobody reads first.
 - The published 72-case and 200-case tables did not change.
 - This is still synthetic, and the sentences are shorter and tidier than real fine print.
 
