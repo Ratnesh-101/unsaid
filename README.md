@@ -74,7 +74,7 @@ Without a key the pattern reader (`app/regex_reader.py`) reads only plain wordin
 
 If the model is busy or fails, pasted text is read by the same pattern reader and the app says so; screenshots still need the model.
 
-Docker (no key): `docker build -t unsaid .` then `docker run -p 10000:10000 unsaid`. The image has not been built yet; CI is set to build and start it on the next push.
+Docker (no key): `docker build -t unsaid .` then `docker run -p 10000:10000 unsaid`. CI builds and starts the image.
 
 To test on real offers by hand: `python -m bench.collect list` (see [COLLECTING.md](bench/offers/COLLECTING.md)).
 
