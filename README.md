@@ -70,7 +70,7 @@ On macOS / Linux use `.venv/bin/python -m pytest -q`.
 | Precheck on a sample offer | Precheck on your own copy with the model |
 | Pasted text and precheck, read by a simple pattern reader that marks anything unsure as ambiguous | |
 
-Without a key the pattern reader (`app/regex_reader.py`) reads only plain wording. It is not the regex parser scored in the benchmark, and its accuracy has not been measured. It can miss a term or misread an unusual ad, so check every value it fills in.
+Without a key the pattern reader (`app/regex_reader.py`) reads only plain wording. It is separate from the benchmark's regex parser. On harder synthetic wording its cost-term F1 is 0.217 (200 cases, see [hard.md](bench/results/hard.md)); it has not been measured on real offers. It can miss a term or misread an unusual ad, so check every value it fills in.
 
 If the model is busy or fails, pasted text is read by the same pattern reader and the app says so; screenshots still need the model.
 
@@ -247,7 +247,7 @@ All results are synthetic; no real offer has been measured. Full tables, baselin
 - Only India and US offers, in English.
 - Model extraction can misread an offer, especially from a screenshot.
 - The API accepts plans of up to 120 months.
-- There is no rate limit or login. If you host the app publicly with a model key, anyone who can reach it can use up the key's quota.
+- There is no login. If you host the app publicly with a model key, anyone who can reach it can use up the key's quota. The per-address rate limit slows that but does not stop it.
 - Not built: accounts, Hindi, live URL scanning, payments, a business dashboard.
 
 ## What to verify before acting
