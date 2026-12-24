@@ -873,6 +873,7 @@ function renderResult() {
   renderQuestion(r);
   renderAnswered();
   drawGaps();
+  renderCases();
   lockAssumptions();
   const share = $('share');
   share.textContent = '';
@@ -882,6 +883,86 @@ function renderResult() {
   }
   announce(spoken());
 }
+
+/* ---- every tested case, asked for only while the section is open ---- */
+
+let casesSeq = 0;
+
+function renderCases() {
+  const r = state.result, box = $('allcases');
+  box.hidden = !r || r.n_scenarios < 2;
+  if (box.hidden) return;
+  $('cases-title').textContent = 'See all ' + r.n_scenarios.toLocaleString('en-US') + ' cases';
+  if (box.open) loadCases();
+}
+
+async function loadCases() {
+  const seq = ++casesSeq, stamp = state.seq;
+  $('cases-summary').textContent = 'Drawing the cases…';
+  let r;
+  try {
+    r = await api('/api/evaluate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...state.used, known: state.answers, overrides: state.overrides, cases: true }),
+    });
+  } catch (e) {
+    if (seq === casesSeq) $('cases-summary').textContent = e.message;
+    return;
+  }
+  if (seq === casesSeq && stamp === state.seq) drawCases(r.cases);
+}
+
+// one square per case, stacked by how much is at stake: left of the line the plan is cheaper, right of it paying now is
+function drawCases(cases) {
+  const n = cases.length, now = cases.filter(a => a > 0).length, plan = cases.filter(a => a < 0).length, tie = n - now - plan;
+  const low = Math.min(0, ...cases), high = Math.max(0, ...cases);
+  const canvas = $('field'), width = canvas.clientWidth, height = 220, span = high - low || 1;
+  const stacks = size => {
+    const columns = Math.max(1, Math.floor(width / size)), zero = Math.min(columns - 1, Math.round(-low / span * (columns - 1)));
+    const at = a => a === 0 ? zero : a > 0 ? Math.min(columns - 1, zero + 1 + Math.floor(a / (high || 1) * (columns - zero - 2)))
+      : Math.max(0, zero - 1 - Math.floor(a / (low || -1) * (zero - 1)));
+    const heap = Array.from({ length: columns }, () => [0, 0]);
+    for (const a of cases) heap[at(a)][a > 0 ? 1 : 0]++;
+    return { heap, zero, tallest: Math.max(...heap.map(h => h[0] + h[1])) };
+  };
+  let size = 12, got = stacks(size);
+  while (size > 6 && got.tallest * size > height) got = stacks(--size);
+  // too many cases for one square each: draw solid bars whose height is the number of cases
+  const bars = got.tallest * size > height;
+  if (bars) got = stacks(size = 8);
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
+  const g = canvas.getContext('2d');
+  g.scale(ratio, ratio);
+  g.clearRect(0, 0, width, height);
+  got.heap.forEach(([other, paying], i) => {
+    const count = other + paying, x = i * size + .5, side = size - 1.5;
+    if (!count) return;
+    // solid: paying now is cheaper; outlined: the plan is, or no difference
+    const box = (y, tall) => {
+      g.fillStyle = paying ? '#000' : '#fff';
+      g.fillRect(x, y, side, tall);
+      if (!paying) { g.lineWidth = 1.5; g.strokeStyle = '#000'; g.strokeRect(x + .5, y + .5, side - 1, Math.max(1, tall - 1)); }
+    };
+    if (bars) { const tall = Math.max(2, count / got.tallest * (height - 4)); box(height - tall, tall); }
+    else for (let k = 0; k < count; k++) box(height - (k + 1) * size + .5, side);
+  });
+  g.fillStyle = '#000';
+  g.fillRect((got.zero + .5) * size - 1, 0, 2, height);
+  const many = v => v.toLocaleString('en-US') + (v === 1 ? ' case' : ' cases');
+  $('cases-left').textContent = '← Plan cheaper: ' + plan.toLocaleString('en-US');
+  $('cases-right').textContent = 'Paying now cheaper: ' + now.toLocaleString('en-US') + ' →';
+  $('cases-min').textContent = low < 0 ? 'plan saves ' + money(-low) : '';
+  $('cases-max').textContent = high > 0 ? 'paying now saves ' + money(high) : '';
+  $('cases-summary').textContent = 'Of ' + many(n) + ', paying now is cheaper in ' + now.toLocaleString('en-US') + ' and the plan in ' + plan.toLocaleString('en-US')
+    + (tie ? '; ' + tie.toLocaleString('en-US') + ' show no difference' : '') + '.';
+  $('cases-note').textContent = (bars ? 'A taller bar means more cases. ' : 'Each square is one case. ')
+    + 'The line is where the two cost the same; further from it means more money at stake. A case is one way the blanks could turn out, weighted equally, not a probability.';
+}
+
+$('allcases').addEventListener('toggle', () => { if ($('allcases').open && state.result) loadCases(); });
+addEventListener('resize', () => { if ($('allcases').open && state.result && !$('output').hidden) loadCases(); });
 
 /* ---- sources and cash flows ---- */
 

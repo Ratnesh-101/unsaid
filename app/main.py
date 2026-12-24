@@ -216,6 +216,7 @@ class Evaluate(BaseModel):
     terms: dict = {}
     known: dict = {}
     overrides: dict = {}
+    cases: bool = False
 
 
 @app.post("/api/evaluate")
@@ -224,7 +225,7 @@ def api_evaluate(body: Evaluate):
     if body.months > 120:
         raise HTTPException(422, "months must be 120 or fewer")
     try:
-        return evaluate(offer, body.known, body.overrides)
+        return evaluate(offer, body.known, body.overrides, cases=body.cases)
     except (ValueError, TypeError, KeyError, AttributeError, OverflowError, ZeroDivisionError) as exc:
         detail = str(exc).encode("ascii", "backslashreplace").decode("ascii")
         raise HTTPException(422, detail or "invalid input") from None

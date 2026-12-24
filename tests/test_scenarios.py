@@ -274,3 +274,12 @@ def test_stated_instalments_imply_the_rate(price, months, payment, rate):
 
 def test_no_implied_rate_for_a_no_cost_offer():
     assert scenarios.evaluate(IN)["implied_rate"] is None
+
+
+def test_cases_are_listed_only_when_asked_and_agree_with_the_shares():
+    assert "cases" not in scenarios.evaluate(IN)
+    r = scenarios.evaluate(IN, cases=True)
+    assert len(r["cases"]) == r["n_scenarios"]
+    assert sum(a > 0 for a in r["cases"]) == round(r["share_pay_now"] * r["n_scenarios"])
+    assert sum(a < 0 for a in r["cases"]) == round(r["share_plan"] * r["n_scenarios"])
+    assert {k: v for k, v in r.items() if k != "cases"} == scenarios.evaluate(IN)

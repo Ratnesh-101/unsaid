@@ -67,6 +67,14 @@
             <div id="warnings" class="notice" role="alert" hidden></div>
             <div id="breakeven"></div>
           </div>
+          <details class="allcases" id="allcases">
+            <summary id="cases-title">See all the cases</summary>
+            <p id="cases-summary"></p>
+            <div class="cases-sides" aria-hidden="true"><p id="cases-left"></p><p id="cases-right"></p></div>
+            <canvas id="field" role="img" aria-describedby="cases-summary"></canvas>
+            <div class="cases-axis" aria-hidden="true"><span id="cases-min"></span><span id="cases-max"></span></div>
+            <p class="split-note" id="cases-note"></p>
+          </details>
           <details class="more" id="more">
             <summary>How to read this tag</summary>
             <div class="more-cols">

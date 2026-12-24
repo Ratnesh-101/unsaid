@@ -135,7 +135,7 @@ def _pick(scenarios, grid, unknowns, verdict):
     return max(candidates, key=lambda c: c[0])[1]
 
 
-def evaluate(offer, known=None, overrides=None, points=5):
+def evaluate(offer, known=None, overrides=None, points=5, cases=False):
     if not isinstance(offer, dict):
         raise ValueError("offer must be an object")
     market = offer.get("market")
@@ -280,4 +280,7 @@ def evaluate(offer, known=None, overrides=None, points=5):
     result.update({"question": _pick(scenarios, grid, unknowns, verdict), "unknowns": unknowns,
                    "assumptions_used": {name: entries[name] for name in used}, "weighting": WEIGHTING,
                    "n_scenarios": len(scenarios), "example_flows": examples, "warnings": warnings})
+    if cases:
+        # read-only: how much paying now saves in each tested case (negative: the plan is cheaper)
+        result["cases"] = [round(a, 2) if abs(a) > TOLERANCE else 0 for a in advantages]
     return result
