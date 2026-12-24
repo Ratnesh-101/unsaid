@@ -445,11 +445,12 @@ const LINES = [
 const wide = (r, key) => money(r[key + '_min']) === money(r[key + '_max']) ? 0 : r[key + '_max'] - r[key + '_min'];
 
 // a printed amount: one price when known, two prices with a yellow gap between them when not
-function amount(r, key, label) {
+function amount(r, key, label, preview) {
   const lo = r[key + '_min'], hi = r[key + '_max'];
-  if (!wide(r, key)) return [numButton(money(lo), label, 'mid')];
-  return [numButton(money(lo), 'lowest ' + label, 'low'), h('span', { class: 'vh' }, ' to '),
-    h('span', { class: 'gap', 'data-key': key, 'aria-hidden': 'true' }), numButton(money(hi), 'highest ' + label, 'high')];
+  const figure = preview ? v => h('span', { class: 'num plain' }, priceParts(money(v))) : (v, l, which) => numButton(money(v), l, which);
+  if (!wide(r, key)) return [figure(lo, label, 'mid')];
+  return [figure(lo, 'lowest ' + label, 'low'), h('span', { class: 'vh' }, ' to '),
+    h('span', { class: 'gap', 'data-key': key, 'aria-hidden': 'true' }), figure(hi, 'highest ' + label, 'high')];
 }
 
 function lineStatus(line, r) {
@@ -486,10 +487,9 @@ function renderHeadline(r) {
 }
 
 // every gap is drawn to one scale, fixed by the first tag printed for this offer
-function drawGaps(before) {
+function drawGaps(before, r = state.result) {
   const row = $('bar-cost');
-  const r = state.result;
-  if (!state.baseline || wide(r, 'cost') > wide(state.baseline, 'cost')) { state.baseline = r; state.perUnit = 0; }
+  if (r === state.result && (!state.baseline || wide(r, 'cost') > wide(state.baseline, 'cost'))) { state.baseline = r; state.perUnit = 0; }
   const all = [...document.querySelectorAll('#ticket .gap')];
   const from = new Map(all.map(g => [g, before ? wide(before, g.dataset.key) : 0]));
   for (const g of all) g.style.width = '0px';
@@ -510,6 +510,79 @@ function drawGaps(before) {
 
 const termOf = u => typeof u === 'string' ? u : u.term;
 
+/* ---- the tag follows the slider; nothing is kept until "Answer" ---- */
+
+// the slider's ends are the ends of the assumed range, which the calculation already tries
+function sliderRange(term, r) {
+  if (r.question && r.question.term === term) return [r.question.options[0], r.question.options[r.question.options.length - 1]];
+  const base = state.assumptions && state.assumptions.markets[market()][term];
+  if (!base) return null;
+  const entry = state.overrides[term] || base;
+  const unit = base.unit === 'fraction_of_price' ? state.used.price : 1;
+  const clears = state.used.price / state.used.months;
+  const high = entry.high === null || entry.high === undefined ? clears : entry.high * unit;
+  const low = term === 'monthly_payment' ? Math.min(entry.low * unit, clears / 2) : entry.low * unit;
+  return [low, high];
+}
+
+function niceStep(width) {
+  const raw = width / 60, ten = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 5, 10].find(k => k * ten >= raw) * ten;
+}
+
+let previewTimer = 0, previewAbort = null, previewKey = '', previewSpoken = 0;
+
+function preview(term, value) {
+  clearTimeout(previewTimer);
+  const key = previewKey = term + '=' + value, seq = state.seq;
+  previewTimer = setTimeout(async () => {
+    if (previewAbort) previewAbort.abort();
+    previewAbort = new AbortController();
+    let r;
+    try {
+      r = await api('/api/evaluate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: previewAbort.signal,
+        body: JSON.stringify({ ...state.used, known: { ...state.answers, [term]: value }, overrides: state.overrides }),
+      });
+    } catch (e) {
+      if (key === previewKey && e.status) dropPreview();
+      return;
+    }
+    if (key !== previewKey || seq !== state.seq) return;
+    paintPreview(r, term, value);
+    clearTimeout(previewSpoken);
+    previewSpoken = setTimeout(() => announce('Preview. Extra cost ' + range(r) + '. Press Answer to keep it.'), 700);
+  }, 60);
+}
+
+const range = r => wide(r, 'cost') ? money(r.cost_min) + ' to ' + money(r.cost_max) : money(r.cost_min);
+
+function paintPreview(r, term, value) {
+  $('ticket').dataset.preview = 'true';
+  $('bar-cost').replaceChildren(...amount(r, 'cost', 'extra cost', true));
+  $('bar-cost').previousElementSibling.textContent = wide(r, 'cost') ? 'It could add' : 'It adds';
+  document.querySelector('.versus-note').replaceChildren(
+    h('strong', {}, 'Preview at ' + show(term, value) + '.'), ' Press Answer to keep it.');
+  for (const line of LINES) {
+    const cell = document.querySelector('#bar-' + line.id + ' .line-amount');
+    if (cell) cell.replaceChildren(...amount(r, line.key, line.label(r).toLowerCase(), true));
+  }
+  renderSplit(r);
+  drawGaps(null, r);
+}
+
+function dropPreview() {
+  clearTimeout(previewTimer);
+  clearTimeout(previewSpoken);
+  previewKey = '';
+  if (!$('ticket').dataset.preview) return;
+  delete $('ticket').dataset.preview;
+  renderHeadline(state.result);
+  renderBars(state.result);
+  renderSplit(state.result);
+  drawGaps();
+}
+
 function nextQuestion(r) {
   if (r.question && !state.skipped.has(r.question.term)) return { term: r.question.term, best: true };
   if (!r.question && r.verdict !== 'cant_tell') return null;
@@ -524,6 +597,7 @@ function why(q, when) {
 }
 
 function renderQuestion(r) {
+  dropPreview();
   const box = $('question');
   box.textContent = '';
   const q = nextQuestion(r);
@@ -557,7 +631,46 @@ function renderQuestion(r) {
     return;
   }
   const rate = RATES.includes(term);
-  const input = h('input', { id: 'q-input', type: 'text', inputmode: 'decimal', autocomplete: 'off', oninput: () => clearFieldError(input) });
+  const bounds = sliderRange(term, r);
+  let slider = null;
+  const input = h('input', { id: 'q-input', type: 'text', inputmode: 'decimal', autocomplete: 'off',
+    oninput: () => {
+      clearFieldError(input);
+      const v = fromInput(term, input.value.trim());
+      if (v === null || Number.isNaN(v)) { markSlider(null); dropPreview(); return; }
+      markSlider(v);
+      preview(term, v);
+    },
+  });
+  const markSlider = v => {
+    if (!slider) return;
+    slider.classList.toggle('unset', v === null);
+    if (v !== null) slider.value = v;
+    slider.setAttribute('aria-valuetext', v === null ? 'not set' : show(term, v));
+  };
+  if (bounds && bounds[1] > bounds[0]) {
+    const [lo, hi] = bounds, step = rate ? niceStep((hi - lo) * 100) / 100 : niceStep(hi - lo);
+    const take = raw => {
+      const v = Math.min(hi, Math.max(lo, rate ? Math.round(raw * 10000) / 10000 : Math.round(raw * 100) / 100));
+      input.value = toInput(term, v);
+      clearFieldError(input);
+      markSlider(v);
+      preview(term, v);
+    };
+    const snap = raw => raw <= lo + step / 2 ? lo : raw >= hi - step / 2 ? hi : Math.round(raw / step) * step;
+    slider = h('input', { id: 'q-slider', type: 'range', class: 'unset', min: lo, max: hi, step: 'any', value: (lo + hi) / 2,
+      'aria-label': LABELS[term] + ', slider over the assumed range', 'aria-valuetext': 'not set',
+      oninput: () => take(snap(Number(slider.value))),
+      // a first tap on the thumb is a choice too, even if it does not move
+      onpointerup: () => { if (slider.classList.contains('unset')) take(snap(Number(slider.value))); },
+      onkeydown: e => {
+        const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[e.key];
+        if (!by && e.key !== 'Home' && e.key !== 'End') return;
+        e.preventDefault();
+        take(e.key === 'Home' ? lo : e.key === 'End' ? hi : Number(slider.value) + by * step);
+      },
+    });
+  }
   box.append(h('form', {
     class: 'answer-row', novalidate: true,
     onsubmit: e => {
@@ -569,7 +682,9 @@ function renderQuestion(r) {
   }, h('label', { for: 'q-input' }, rate ? 'Percent a year' : 'Amount in ' + (market() === 'US' ? 'dollars' : 'rupees')),
     h('span', { class: 'field' }, rate ? null : h('span', { 'aria-hidden': 'true' }, market() === 'US' ? '$' : '₹'), input,
       rate ? h('span', { 'aria-hidden': 'true' }, '%') : null),
-    h('button', { type: 'submit' }, 'Answer'), idk));
+    h('button', { type: 'submit' }, 'Answer'), idk,
+    slider ? h('div', { class: 'slide' }, slider, h('p', { 'aria-hidden': 'true' },
+      h('span', {}, show(term, bounds[0])), h('span', {}, 'assumed range'), h('span', {}, show(term, bounds[1])))) : null));
 }
 
 const VERDICTS = { pay_now: 'Paying now costs less', plan: 'Paying over time costs less', same: 'About the same', cant_tell: 'Can’t tell yet' };
@@ -624,6 +739,9 @@ function showVerdict(arrive) {
 
 async function answer(term, value) {
   if (state.busy) return;
+  clearTimeout(previewTimer);
+  clearTimeout(previewSpoken);
+  previewKey = '';
   const before = state.result;
   state.answers[term] = value;
   const control = $('f-' + term);
@@ -633,6 +751,7 @@ async function answer(term, value) {
   if (!outcome) {
     delete state.answers[term];
     if (control) control.value = '';
+    dropPreview();
     return;
   }
   if (control) describeSlot(term);
@@ -680,6 +799,8 @@ function renderResult() {
   $('stale').hidden = true;
   $('fresh').hidden = false;
   $('change').textContent = '';
+  previewKey = '';
+  delete $('ticket').dataset.preview;
   phase('result');
   $('confirm').textContent = 'Print the tag again';
   renderHeadline(r);
