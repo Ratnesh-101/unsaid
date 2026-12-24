@@ -123,6 +123,8 @@ function loadOffer(data, imageUrl) {
   $('quick-notice').textContent = data.notice || '';
   $('quick-notice').hidden = !data.notice;
   state.offer = { market: data.market, fields: data.fields || {}, adText: data.ad_text, imageUrl, id: data.id };
+  state.original = data;
+  state.decidedBy = null;
   Object.assign(state, { answers: {}, skipped: new Set(), overrides: {}, result: null, baseline: null, perUnit: 0 });
   announce('');
   $('output').hidden = true;
@@ -596,13 +598,60 @@ function why(q, when) {
   return when + '. It is still blank.';
 }
 
+/* ---- once the verdict is settled it becomes the main thing beside the tag ---- */
+
+// one sentence on why, from figures already on the tag
+function reason(r) {
+  const months = state.used.months + (state.used.months === 1 ? ' month' : ' months');
+  const earns = { savings: 'your savings would earn', borrow: 'avoiding that loan would save', card: 'avoiding that card interest would save' }[state.answers.alt_choice]
+    || 'keeping your money would be worth';
+  if (r.verdict === 'pay_now') return 'The plan adds at least ' + money(r.cost_min) + ', more than ' + earns + ' over ' + months + '.';
+  if (r.verdict === 'plan' && r.cost_max <= 0.005) return 'The plan adds no charges and you give up no discount, so paying later costs you nothing extra.';
+  if (r.verdict === 'plan') return 'The plan adds at most ' + money(r.cost_max) + ', and what ' + earns.replace(' would be worth', ' is worth') + ' over ' + months + ' covers it.';
+  return 'Both ways come to the same cost in every case tested.';
+}
+
+function renderDecided(r) {
+  const box = $('decided');
+  box.textContent = '';
+  box.hidden = r.verdict === 'cant_tell';
+  if (box.hidden) return;
+  const by = state.decidedBy in state.answers ? state.decidedBy : null;
+  box.append(...[
+    h('h2', { id: 'd-title', tabindex: '-1' }, reason(r)),
+    by ? h('p', { class: 'why' }, 'Your answer settled it: ' + (by === 'alt_choice'
+      ? { savings: 'the money would come from savings', borrow: 'you would borrow the money', card: 'you would carry a card balance' }[state.answers[by]]
+      : LABELS[by].toLowerCase() + ' of ' + show(by, state.answers[by])) + '.')
+      : Object.keys(state.answers).length ? null : h('p', { class: 'why' }, 'Settled before you answered anything, across the assumed ranges.'),
+    h('div', { class: 'decided-actions' },
+      h('button', { type: 'button', class: 'primary', onclick: startAgain }, 'Start again'),
+      h('button', { type: 'button', onclick: () => window.print() }, 'Print this tag'))].filter(Boolean));
+}
+
+function startAgain() {
+  loadOffer(state.original, state.offer.imageUrl);
+  window.scrollTo(0, 0);
+  $('confirm').focus({ preventScroll: true });
+}
+
+// where focus goes after the tag changes
+// the panel when it is new, otherwise the next question
+const focusResult = () => {
+  const next = $('question').querySelector('input, .choices');
+  ($('decided').hidden || (state.decidedSeen && next) ? $('q-title') : $('d-title')).focus({ preventScroll: true });
+};
+
 function renderQuestion(r) {
   dropPreview();
+  renderDecided(r);
+  $('question').hidden = false;
+  $('question').classList.toggle('minor', r.verdict !== 'cant_tell');
   const box = $('question');
   box.textContent = '';
   const q = nextQuestion(r);
   const skipped = [...state.skipped];
   if (!q) {
+    if (r.verdict !== 'cant_tell' && !skipped.length) { $('question').hidden = true; return; }
     let text;
     const unused = FIELDS[market()].filter(n => state.used.terms[n] === null && !(n in state.answers)).map(n => LABELS[n]);
     const filled = unused.length ? 'Still blank, but not used in this calculation: ' + unused.join(', ') + '.' : 'Every blank is filled.';
@@ -755,7 +804,10 @@ async function answer(term, value) {
     return;
   }
   if (control) describeSlot(term);
-  $('q-title').focus({ preventScroll: true });
+  state.decidedSeen = before.verdict !== 'cant_tell';
+  if (before.verdict === 'cant_tell' && state.result.verdict !== 'cant_tell') state.decidedBy = term;
+  renderDecided(state.result);
+  focusResult();
   drawGaps(before);
   renderChange(before, state.result);
   renderSplit(state.result, before);
@@ -782,7 +834,9 @@ function renderAnswered() {
           const outcome = await calculate();
           if (outcome === true) {
             drawGaps(before);
-            $('q-title').focus({ preventScroll: true });
+            if (state.result.verdict === 'cant_tell') state.decidedBy = null;
+            state.decidedSeen = false;
+            focusResult();
             showVerdict();
           } else if (outcome === false) {
             state.answers[term] = previous;
