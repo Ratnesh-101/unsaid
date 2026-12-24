@@ -132,12 +132,13 @@ function render(report, adText) {
       m.suggested_wording ? [h('p', {}, h('strong', {}, 'Suggested wording (fill the blanks with your real terms):')), h('blockquote', {}, m.suggested_wording)] : null))),
     (report.references || []).length ? h('section', {}, h('h3', {}, 'References'), report.references.map(r => h('div', {},
       h('p', {}, /^https?:\/\//i.test(r.url || '') ? h('a', { href: r.url, rel: 'noopener noreferrer' }, r.title) : h('strong', {}, r.title),
-        [r.scope, r.paragraph && (r.paragraph.includes(',') ? 'Paragraphs ' : 'Paragraph ') + r.paragraph].filter(Boolean).map(x => ' · ' + x)),
+        [r.scope, r.paragraph && (r.paragraph.includes(',') ? 'Paragraphs ' : 'Paragraph ') + r.paragraph].filter(Boolean).map((x, i) => (i ? ' ' : '. ') + x)),
       r.quote ? h('blockquote', {}, r.quote) : null))) : null,
     h('p', { class: 'print-note' }, 'Cost effects use assumed ranges, not quotes; each range, its source and status are listed on the screen version and in data/assumptions.v1.json.'),
     h('p', { class: 'disclaimer' }, report.disclaimer || 'Not legal advice.'),
     h('button', { type: 'button', onclick: () => window.print() }, 'Print or save as PDF'),
   ].filter(Boolean));
+  $('pre-empty').hidden = true;
   box.hidden = false;
   box.focus();
 }

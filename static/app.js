@@ -25,7 +25,7 @@ const LABELS = {
   alt_savings: 'Savings rate you would give up', alt_borrow: 'Rate if you borrow', alt_card: 'Card balance rate',
 };
 const QUESTIONS = {
-  alt_choice: 'If you paid now, what would you otherwise do with the money: use savings, borrow, or carry a card balance?',
+  alt_choice: 'If you paid now, where would the money come from?',
   fee: 'How much is the processing fee?',
   bank_rate: 'What yearly interest rate does your bank charge on this EMI?',
   apr: 'What APR applies if the promotion ends with a balance left?',
@@ -34,14 +34,14 @@ const QUESTIONS = {
   monthly_payment: 'How much will you pay each month?',
 };
 const CHOICES = {
-  alt_choice: [['savings', 'Use savings'], ['borrow', 'Borrow'], ['card', 'Carry a card balance']],
+  alt_choice: [['savings', 'Use savings'], ['borrow', 'Borrow it'], ['card', 'Carry a card balance']],
   interest_type: [['deferred', 'Deferred'], ['waived', 'Waived']],
 };
 const RATES = ['bank_rate', 'apr', 'alt_rate', 'alt_savings', 'alt_borrow', 'alt_card'];
 
 const state = {
   offer: null, answers: {}, skipped: new Set(), overrides: {}, result: null,
-  baseline: null, scale: 0, assumptions: null, seq: 0, sample: null, busy: false,
+  baseline: null, perUnit: 0, assumptions: null, seq: 0, sample: null, busy: false,
 };
 
 const market = () => state.offer.market;
@@ -95,7 +95,13 @@ function showInvalid(control) {
   control.scrollIntoView({ block: 'center' });
 }
 const announce = text => { $('live').textContent = text; };
-const spoken = () => $('headline').textContent + '. ' + $('headline-detail').textContent;
+const spoken = () => {
+  const r = state.result;
+  const total = money(r.cost_min) === money(r.cost_max) ? money(r.cost_min) : money(r.cost_min) + ' to ' + money(r.cost_max);
+  return verdictLabel(r) + '. Extra cost of the plan: ' + total + '. ' + $('headline-detail').textContent;
+};
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const phase = name => { document.body.dataset.phase = name; };
 
 async function api(url, options) {
   let res;
@@ -116,42 +122,77 @@ function loadOffer(data, imageUrl) {
   state.seq++;
   $('quick-notice').textContent = data.notice || '';
   $('quick-notice').hidden = !data.notice;
-  state.offer = { market: data.market, fields: data.fields || {}, adText: data.ad_text, imageUrl };
-  Object.assign(state, { answers: {}, skipped: new Set(), overrides: {}, result: null, baseline: null, scale: 0 });
+  state.offer = { market: data.market, fields: data.fields || {}, adText: data.ad_text, imageUrl, id: data.id };
+  Object.assign(state, { answers: {}, skipped: new Set(), overrides: {}, result: null, baseline: null, perUnit: 0 });
   announce('');
   $('output').hidden = true;
   $('waiting').hidden = false;
   $('confirm').disabled = false;
-  $('confirm-top').disabled = false;
+  $('confirm').textContent = 'Print the real price tag';
+  phase('offer');
   fail('');
   renderAd();
   renderSlots();
   renderAssumptionForm();
 }
 
+// the ad's own promise, in its own words; null when the text makes none
+const CLAIM = /no[- ]cost emi|zero[- ]cost emi|0% (?:apr|interest|emi)|0%|no interest|interest[- ]free/i;
+
+function claimText() {
+  const found = (state.offer.adText || '').match(CLAIM);
+  if (found) return found[0].charAt(0).toUpperCase() + found[0].slice(1);
+  const price = state.offer.fields.price;
+  return price && num(price.value) ? money(price.value) : 'An instalment offer';
+}
+
+// text with the phrases Unsaid read as terms wrapped, so a row can light up its source
+function marked(text) {
+  const spans = [];
+  for (const [name, f] of Object.entries(state.offer.fields)) {
+    const at = f && f.snippet ? text.indexOf(f.snippet) : -1;
+    if (at >= 0) spans.push([at, at + f.snippet.length, name]);
+  }
+  spans.sort((a, b) => a[0] - b[0]);
+  const out = [];
+  let pos = 0;
+  for (const [a, b, name] of spans) {
+    if (b <= pos) continue;
+    const start = Math.max(a, pos);
+    out.push(text.slice(pos, start), h('mark', { 'data-term': name }, text.slice(start, b)));
+    pos = b;
+  }
+  out.push(text.slice(pos));
+  return out;
+}
+
 function renderAd() {
-  const { adText, fields, imageUrl } = state.offer;
+  const { adText, imageUrl, id } = state.offer;
   const box = $('ad-copy');
   box.textContent = '';
+  box.dataset.ad = id || 'own';
+  $('claim-offer').textContent = claimText();
   if (adText === null || adText === undefined) {
     box.append(imageUrl ? h('img', { src: imageUrl, alt: 'Your uploaded offer screenshot' }) : 'Screenshot offer');
     return;
   }
-  const spans = [];
-  for (const f of Object.values(fields)) {
-    const s = f && f.snippet;
-    const at = s ? adText.indexOf(s) : -1;
-    if (at >= 0) spans.push([at, at + s.length]);
+  const lines = adText.split('\n');
+  const product = (lines[2] || '').match(/^(.*?),?(?: at)? ([₹$][\d,]+)\.$/);
+  const claim = (lines[3] || '').match(CLAIM);
+  if (!ART[id] || !product || !claim || claim.index !== 0) {
+    box.append(h('p', { class: 'poster-brand' }, 'Your offer'), h('p', { class: 'poster-text' }, marked(adText)));
+    return;
   }
-  spans.sort((a, b) => a[0] - b[0]);
-  let pos = 0;
-  for (const [a, b] of spans) {
-    if (b <= pos) continue;
-    const start = Math.max(a, pos);
-    box.append(adText.slice(pos, start), h('mark', {}, adText.slice(start, b)));
-    pos = b;
-  }
-  box.append(adText.slice(pos));
+  const art = h('div', { class: 'poster-art' });
+  art.innerHTML = ART[id];
+  box.append(
+    h('div', { class: 'poster-top' }, h('p', { class: 'poster-brand' }, lines[1]), h('p', { class: 'poster-note' }, 'Fictional ad, invented brand')),
+    h('p', { class: 'poster-claim' }, marked(claim[0])),
+    h('p', { class: 'poster-sub' }, marked(lines[3].slice(claim[0].length).trim())),
+    art,
+    h('div', { class: 'poster-foot' },
+      h('p', { class: 'poster-product' }, h('span', {}, product[1]), h('b', {}, marked(product[2]))),
+      h('p', { class: 'poster-small' }, marked(lines.slice(4).join(' ')))));
 }
 
 function toInput(name, v) {
@@ -184,6 +225,8 @@ function renderSlots() {
     }
     if (field.status === 'stated') control.value = toInput(name, field.value);
     control.addEventListener('input', () => edited(name));
+    control.addEventListener('focus', () => noteFor(name));
+    control.addEventListener('blur', () => noteFor(null));
     const unit = RATES.includes(name) ? '% a year' : ['price', 'fee', 'cash_discount', 'monthly_payment'].includes(name) ? (market() === 'US' ? '$' : '₹') : '';
     const blank = h('div', { class: 'blank' },
       unit === '$' || unit === '₹' ? h('span', { 'aria-hidden': 'true' }, unit) : null,
@@ -195,6 +238,14 @@ function renderSlots() {
       h('p', { class: 'source', id: id + '-src' })));
     describeSlot(name);
   }
+  noteFor(null);
+}
+
+// one line under the rows explains the row in use, and the ad shows where it was read
+function noteFor(name) {
+  for (const m of $('ad-copy').querySelectorAll('mark')) m.classList.toggle('lit', m.dataset.term === name);
+  const src = name && $('f-' + name + '-src');
+  $('slot-note').textContent = src ? src.textContent : 'A blank stays unknown. It never counts as zero.';
 }
 
 function describeSlot(name) {
@@ -203,18 +254,18 @@ function describeSlot(name) {
   const slot = $('f-' + name + '-slot');
   const src = $('f-' + name + '-src');
   src.textContent = '';
-  const quote = field.snippet ? [' The ad says: ', h('q', {}, field.snippet)] : [];
+  const quote = field.snippet ? [' The ad says “' + field.snippet + '”.'] : [];
   const value = fromInput(name, control.value);
   let status, tag, extra = [];
   if (name in state.answers) {
-    status = 'answer'; tag = 'Your answer';
+    status = 'answer'; tag = 'Your answer.';
   } else if (field.status === 'stated' && value === field.value) {
-    status = 'stated'; tag = 'In the ad'; extra = quote;
+    status = 'stated'; tag = 'In the ad.'; extra = quote;
   } else if (value !== null) {
-    status = 'edited'; tag = 'You entered';
+    status = 'edited'; tag = 'You entered this.';
     extra = quote;
   } else if (field.status === 'ambiguous') {
-    status = 'ambiguous'; tag = 'Unclear'; extra = [...quote];
+    status = 'ambiguous'; tag = 'Unclear.'; extra = [...quote];
     if (field.value !== null && field.value !== undefined) {
       extra.push(h('button', {
         type: 'button',
@@ -222,31 +273,20 @@ function describeSlot(name) {
       }, 'Use ' + show(name, field.value)));
     }
   } else if (field.status === 'stated') {
-    status = 'missing'; tag = 'Blank'; extra = [' You cleared this.', ...quote];
+    status = 'missing'; tag = 'Blank.'; extra = [' You cleared this.', ...quote];
   } else {
-    status = 'missing'; tag = 'Missing'; extra = [' The ad does not say.'];
+    status = 'missing'; tag = 'Missing.'; extra = [' The ad does not say.'];
   }
   slot.dataset.state = status;
   src.append(h('b', {}, tag), ...extra);
-  renderQuick();
+  if (document.activeElement === control) noteFor(name);
+  // yellow only while a term really is blank
+  const blank = FIELDS[market()].some(n => $('f-' + n) && fromInput(n, $('f-' + n).value) === null);
+  $('hole').className = blank ? 'hole' : 'stated';
+  $('hole').textContent = blank ? 'not said' : 'not worked out yet';
 }
 
-function renderQuick() {
-  const known = [], blank = [];
-  for (const name of FIELDS[market()]) {
-    const control = $('f-' + name);
-    if (!control) return;
-    const field = state.offer.fields[name] || { status: 'missing' };
-    const answered = name in state.answers;
-    const v = answered ? state.answers[name] : fromInput(name, control.value);
-    if (v === null) { blank.push(LABELS[name] + (field.status === 'ambiguous' ? ' (unclear)' : '')); continue; }
-    const from = answered ? ' (your answer)' : field.status === 'stated' && field.value === v ? '' : ' (you entered)';
-    known.push(h('li', {}, LABELS[name] + ': ', h('strong', {}, Number.isNaN(v) ? control.value : show(name, v)), from));
-  }
-  $('quick-known').replaceChildren(...known);
-  $('quick-blank').textContent = blank.length ? 'Blank, so unknown (not zero): ' + blank.join(', ') + '.' : 'No blanks.';
-  $('quick').hidden = false;
-}
+
 
 function edited(name) {
   delete state.answers[name];
@@ -257,8 +297,7 @@ function edited(name) {
   if (state.result) {
     state.result = null;
     state.baseline = null;
-    state.scale = 0;
-    $('stale').hidden = false;
+      $('stale').hidden = false;
     $('fresh').hidden = true;
     lockAssumptions();
     announce($('stale').textContent);
@@ -299,7 +338,7 @@ function readOffer() {
 /* ---- calculation ---- */
 
 function setBusy(busy) {
-  for (const b of [$('confirm'), $('confirm-top'), ...document.querySelectorAll('#question button, #answered button, #assume-form button')]) {
+  for (const b of [$('confirm'), ...document.querySelectorAll('#question button, #answered button, #assume-form button')]) {
     if (!b) continue;
     b.disabled = busy;
     b.setAttribute('aria-disabled', String(busy));
@@ -335,11 +374,13 @@ async function calculate(focusTarget) {
   }
   if (outcome === 'superseded') return 'superseded';
   if (outcome !== 'ok') return false;
-  renderResult();
+  if (document.body.dataset.phase === 'offer' && document.startViewTransition && !calm()) {
+    await document.startViewTransition(renderResult).updateCallbackDone;
+  } else renderResult();
   if (focusTarget) {
     const el = $(focusTarget);
     el.focus({ preventScroll: true });
-    if (focusTarget === 'headline') el.scrollIntoView({ block: 'start' });
+    if (focusTarget === 'headline') showVerdict(true);
   }
   return true;
 }
@@ -349,7 +390,13 @@ function numButton(text, label, which) {
     type: 'button', class: 'num', 'aria-haspopup': 'dialog',
     'aria-label': text + ', ' + label + '. Show cash flows and source',
     onclick: e => { e.currentTarget.focus({ preventScroll: true }); openDetail(label, text, which); },
-  }, text);
+  }, priceParts(text));
+}
+
+// shop tickets set the currency sign small beside the figure
+function priceParts(text) {
+  const m = text.match(/^(-?)([₹$])(.+)$/);
+  return m ? [m[1], h('span', { class: 'cur' }, m[2]), m[3]] : text;
 }
 
 function span(lo, hi, fmt, label) {
@@ -357,34 +404,18 @@ function span(lo, hi, fmt, label) {
   return [numButton(fmt(lo), 'lowest ' + label, 'low'), ' to ', numButton(fmt(hi), 'highest ' + label, 'high')];
 }
 
-// the lead is the short verdict; the detail says what was and was not counted
-function headline(r) {
-  const cost = () => span(r.cost_min, r.cost_max, money, 'extra cost of the plan');
+// what was and was not counted, in words
+function detailText(r) {
   const apr = num(r.apr_min) && num(r.apr_max)
-    ? [' (nominal APR ', ...span(r.apr_min, r.apr_max, percent, 'nominal APR'), ')'] : [];
+    ? [' That is a nominal APR of ', ...span(r.apr_min, r.apr_max, percent, 'nominal APR'), '.'] : [];
   const open = (r.unknowns || []).length > 0 || Object.keys(r.assumptions_used || {}).length > 0;
   const free = money(r.cost_max) === money(0);
-  const before = free
-    ? ['Before counting what your money could earn, the plan adds no charges and loses no discount', ...apr, '.']
-    : ['Before counting what your money could earn, charges and lost discount are ', ...cost(), ...apr, '.'];
-  const after = text => [...before, ' After counting it, ' + text + (open ? ' for every value tested in what is still open.' : ' when these terms apply.')];
-  const lead = text => [text + (open ? ' in every case tested' : '')];
-  if (r.verdict === 'pay_now') {
-    const who = 'paying now costs ' + (r.advantage_min <= 0.005 ? 'the same or less' : 'less');
-    return { lead: lead(nice(who)), detail: after(who) };
-  }
-  if (r.verdict === 'plan') {
-    const who = 'paying over time costs ' + (r.advantage_max >= -0.005 ? 'the same or less' : 'less');
-    return { lead: lead(nice(who)), detail: after(who) };
-  }
-  if (r.verdict === 'same') return { lead: lead('Both ways cost about the same'), detail: after('both ways cost about the same') };
-  const extra = free ? ['The plan adds no charges']
-    : ['The plan ' + (money(r.cost_min) === money(r.cost_max) ? 'costs ' : 'could cost '), ...cost(), ' extra'];
-  return {
-    lead: ['Can’t tell yet. ', ...extra],
-    detail: [free ? 'No discount is lost either' : 'That is charges and lost discount', ...apr,
-      ', before counting what your money could earn. After counting it, either way could cost less.'],
-  };
+  const before = [free ? 'The plan adds no charges and loses no discount.'
+    : 'The extra cost is charges plus the discount you give up, before counting what your money could earn.', ...(free ? [] : apr)];
+  const label = verdictLabel(r);
+  const after = r.verdict === 'cant_tell' ? 'either way could cost less.'
+    : label.charAt(0).toLowerCase() + label.slice(1) + (open ? ' for every value tested in what is still open.' : ' when these terms apply.');
+  return [...before, ' After counting what your money could earn, ' + after];
 }
 
 function renderBreakEven(r) {
@@ -401,60 +432,79 @@ function renderBreakEven(r) {
   else text = ['Paying now costs less in every combination if the discount for paying now is more than ', b(hi, 'highest break-even discount', 'high'),
     '. Under ', b(lo, 'lowest break-even discount', 'low'), ' it does not. In between, it depends on what is still open.'];
   if (hi >= 0 && hi > r.discount_max + 0.005) text.push(' That is above the largest discount assumed here (' + money(r.discount_max) + '), so no combination tested reaches it.');
-  box.append(h('div', { class: 'breakeven' }, h('h3', {}, 'The discount that would settle it'), h('p', {}, text)));
+  box.append(h('div', { class: 'breakeven' }, h('h2', {}, 'The discount that would settle it'), h('p', {}, text)));
 }
 
-const SVG = 'http://www.w3.org/2000/svg';
-function s(tag, attrs, ...kids) {
-  const el = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-  el.append(...kids);
-  return el;
-}
-
-const BARS = [
-  { key: 'charges', label: 'Charges (interest, fees, tax)', colour: '#a8231b' },
-  { key: 'discount', label: 'Discount you give up', colour: '#1c478f' },
-  { key: 'cost', label: 'Total', colour: '#17150f' },
+const LINES = [
+  { key: 'fee_cost', id: 'fee', terms: ['fee'], label: () => market() === 'IN' ? 'Processing fee, with GST' : 'Card or plan fee' },
+  { key: 'interest_cost', id: 'interest', terms: ['bank_rate', 'apr', 'monthly_payment', 'interest_type'],
+    label: r => market() === 'US' ? 'Interest, if a balance is left' : num(r.implied_rate) ? 'Interest, with GST' : 'GST on the bank’s interest' },
+  { key: 'discount', id: 'discount', terms: ['cash_discount'], label: () => 'Discount you give up' },
 ];
 
-function buildBars() {
-  return BARS.map(({ key, label, colour }) => {
-    const pattern = s('pattern', { id: 'hatch-' + key, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: key === 'discount' ? 'rotate(-45)' : 'rotate(45)' },
-      s('rect', { width: 6, height: 6, fill: '#fffdf7' }), s('rect', { width: 2.5, height: 6, fill: colour }));
-    const solid = s('rect', { y: 5, height: 16, fill: colour, x: '0%', width: '0%' });
-    const range = s('rect', { y: 5, height: 16, fill: `url(#hatch-${key})`, stroke: colour, 'stroke-width': 1.5, x: '0%', width: '0%' });
-    const ghost = s('rect', { y: 1.5, height: 23, fill: 'none', stroke: '#17150f', 'stroke-width': 1, 'stroke-dasharray': '4 3', x: '0%', width: '0%' });
-    const svg = s('svg', { 'aria-hidden': 'true', focusable: 'false' }, s('defs', {}, pattern),
-      s('line', { x1: 0, x2: '100%', y1: 25, y2: 25, stroke: '#7d7563' }), solid, range, ghost);
-    const value = h('span');
-    const row = h('div', { class: 'bar-row' + (key === 'cost' ? ' total' : ''), id: 'bar-' + key },
-      h('div', { class: 'bar-label' }, h('span', {}, label), value), svg);
-    $('bars').append(row);
-    return { key, label, solid, range, ghost, value };
-  });
+const wide = (r, key) => money(r[key + '_min']) === money(r[key + '_max']) ? 0 : r[key + '_max'] - r[key + '_min'];
+
+// a printed amount: one price when known, two prices with a yellow gap between them when not
+function amount(r, key, label) {
+  const lo = r[key + '_min'], hi = r[key + '_max'];
+  if (!wide(r, key)) return [numButton(money(lo), label, 'mid')];
+  return [numButton(money(lo), 'lowest ' + label, 'low'), h('span', { class: 'vh' }, ' to '),
+    h('span', { class: 'gap', 'data-key': key, 'aria-hidden': 'true' }), numButton(money(hi), 'highest ' + label, 'high')];
 }
-let bars;
+
+function lineStatus(line, r) {
+  const open = (r.unknowns || []).map(termOf);
+  if (line.terms.some(t => open.includes(t))) return 'Not in the ad';
+  if (line.terms.some(t => t in state.answers)) return 'Your answer';
+  const typed = line.terms.some(t => num(state.used.terms[t]) && (state.offer.fields[t] || {}).value !== state.used.terms[t]);
+  return typed ? 'You entered' : 'In the ad';
+}
 
 function renderBars(r) {
-  bars = bars || buildBars();
-  state.baseline = state.baseline || r;
-  state.scale = Math.max(state.scale, r.cost_max, r.charges_max, r.discount_max, 1);
-  const pct = v => (Math.max(0, v) / state.scale * 99).toFixed(3) + '%';
-  const place = (el, from, to) => {
-    el.style.x = pct(from);
-    el.style.width = pct(to - from);
-    el.style.display = to - from > 0 ? '' : 'none';
-  };
-  for (const bar of bars) {
-    const lo = r[bar.key + '_min'], hi = r[bar.key + '_max'];
-    place(bar.solid, 0, lo);
-    place(bar.range, lo, hi);
-    const was = [state.baseline[bar.key + '_min'], state.baseline[bar.key + '_max']];
-    place(bar.ghost, was[0], was[1]);
-    if (was[0] === lo && was[1] === hi) bar.ghost.style.display = 'none';
-    bar.value.textContent = '';
-    bar.value.append(...span(lo, hi, money, bar.label.toLowerCase()));
+  const asked = (nextQuestion(r) || {}).term;
+  $('bars').replaceChildren(...LINES.map(line => {
+    const status = lineStatus(line, r), label = line.label(r);
+    return h('div', { class: 'line', id: 'bar-' + line.id, 'data-asked': line.terms.includes(asked), 'data-status': status },
+      h('p', { class: 'line-label' }, label, h('span', { class: 'line-status' }, status)),
+      h('p', { class: 'line-amount' }, amount(r, line.key, label.toLowerCase())));
+  }));
+}
+
+function renderHeadline(r) {
+  const settled = r.verdict !== 'cant_tell';
+  const open = (r.unknowns || []).length > 0 || Object.keys(r.assumptions_used || {}).length > 0;
+  $('ticket').dataset.verdict = r.verdict;
+  $('headline').replaceChildren(
+    h('p', { class: 'verdict' + (verdictLabel(r).length > 24 ? ' long' : '') }, h('strong', {}, verdictLabel(r)),
+      h('span', {}, settled ? (open ? 'in every case tested' : 'when these terms apply') : 'Either way could cost less')),
+    h('div', { class: 'versus' },
+      h('p', { class: 'versus-k' }, 'The ad says'),
+      h('p', { class: 'versus-v' }, claimText()),
+      h('p', { class: 'versus-k' }, wide(r, 'cost') ? 'It could add' : 'It adds'),
+      h('p', { class: 'versus-v total', id: 'bar-cost' }, amount(r, 'cost', 'extra cost of the plan'))),
+    h('p', { class: 'versus-note' }, 'on top of paying ' + money(state.used.price) + ' now, over ' + state.used.months + ' months'));
+}
+
+// every gap is drawn to one scale, fixed by the first tag printed for this offer
+function drawGaps(before) {
+  const row = $('bar-cost');
+  const r = state.result;
+  if (!state.baseline || wide(r, 'cost') > wide(state.baseline, 'cost')) { state.baseline = r; state.perUnit = 0; }
+  const all = [...document.querySelectorAll('#ticket .gap')];
+  const from = new Map(all.map(g => [g, before ? wide(before, g.dataset.key) : 0]));
+  for (const g of all) g.style.width = '0px';
+  row.style.fontSize = '';
+  const used = () => [...row.querySelectorAll('.num')].reduce((a, b) => a + b.getBoundingClientRect().width, 0);
+  const cost = wide(r, 'cost');
+  const need = () => used() + 16 + (state.perUnit ? cost * state.perUnit : cost ? row.clientWidth * .24 : 0);
+  let size = parseFloat(getComputedStyle(row).fontSize);
+  while (size > 18 && need() > row.clientWidth) { size -= 1; row.style.fontSize = size + 'px'; }
+  if (!state.perUnit && cost) state.perUnit = Math.max(24, row.clientWidth - used() - 16) / cost;
+  for (const g of all) {
+    const px = v => Math.max(4, v * state.perUnit) + 'px';
+    const to = px(wide(r, g.dataset.key));
+    g.style.width = to;
+    if (before && !calm() && g.animate) g.animate([{ width: px(from.get(g)) }, { width: to }], { duration: 320, easing: 'cubic-bezier(.3,0,.1,1)' });
   }
 }
 
@@ -468,9 +518,9 @@ function nextQuestion(r) {
 }
 
 function why(q, when) {
-  if (q.reduction > 1e-9) return when + ' because, of the open blanks, it is the one most likely to change the answer.';
-  if (q.width_reduction >= 0.005) return when + ' because it would narrow the cost range.';
-  return when + ': a blank that is still open.';
+  if (q.reduction > 1e-9) return when + ' because it is the most likely to change the answer.';
+  if (q.width_reduction >= 0.005) return when + ' because it would narrow the cost.';
+  return when + '. It is still blank.';
 }
 
 function renderQuestion(r) {
@@ -486,20 +536,20 @@ function renderQuestion(r) {
     else if (r.verdict === 'cant_tell' && !(r.unknowns || []).length) text = filled + ' The rate on your money is still a range, and the answer changes within it. Set low and high to your own rate under Assumed ranges below.';
     else if ((r.unknowns || []).length) text = 'No question left that would change the picture much.';
     else text = filled;
-    box.append(h('h3', { id: 'q-title', tabindex: '-1' }, r.verdict === 'cant_tell' ? 'Can’t tell yet' : 'No more questions'), h('p', {}, text));
+    box.append(h('h2', { id: 'q-title', tabindex: '-1' }, r.verdict === 'cant_tell' ? 'Can’t tell yet' : 'No more questions'), h('p', {}, text));
     if (skipped.length) box.append(h('button', {
-      type: 'button', onclick: () => { state.skipped.clear(); renderQuestion(r); $('q-title').focus(); },
+      type: 'button', onclick: () => { state.skipped.clear(); renderQuestion(r); renderBars(r); drawGaps(); $('q-title').focus(); },
     }, 'Ask me those again'));
     return;
   }
   const { term } = q;
   const open = (r.unknowns || []).length;
-  box.append(h('h3', { id: 'q-title', tabindex: '-1' }, QUESTIONS[term] || LABELS[term] || term),
+  box.append(h('h2', { id: 'q-title', tabindex: '-1' }, QUESTIONS[term] || LABELS[term] || term),
     h('p', { class: 'why' }, why(q.best ? r.question : {}, Object.keys(state.answers).length || state.skipped.size ? 'Asked next' : 'Asked first'),
-      ' ' + open + (open === 1 ? ' question' : ' questions') + ' still open, this one included.'));
+      ' ' + open + (open === 1 ? ' blank' : ' blanks') + ' still open.'));
   const idk = h('button', {
     type: 'button', class: 'idk',
-    onclick: () => { state.skipped.add(term); renderQuestion(r); $('q-title').focus(); announce('Skipped. ' + $('q-title').textContent); },
+    onclick: () => { state.skipped.add(term); renderQuestion(r); renderBars(r); drawGaps(); $('q-title').focus(); announce('Skipped. ' + $('q-title').textContent); },
   }, 'I don’t know');
   if (CHOICES[term]) {
     box.append(h('div', { class: 'choices', role: 'group', 'aria-labelledby': 'q-title' },
@@ -516,7 +566,9 @@ function renderQuestion(r) {
       if (v === null || Number.isNaN(v)) { fieldError(input, 'Enter a number of zero or more, or choose “I don’t know”.', e.target); showInvalid(input); return; }
       answer(term, v);
     },
-  }, h('label', { for: 'q-input' }, rate ? 'Percent a year' : 'Amount in ' + (market() === 'US' ? 'dollars' : 'rupees'), input),
+  }, h('label', { for: 'q-input' }, rate ? 'Percent a year' : 'Amount in ' + (market() === 'US' ? 'dollars' : 'rupees')),
+    h('span', { class: 'field' }, rate ? null : h('span', { 'aria-hidden': 'true' }, market() === 'US' ? '$' : '₹'), input,
+      rate ? h('span', { 'aria-hidden': 'true' }, '%') : null),
     h('button', { type: 'submit' }, 'Answer'), idk));
 }
 
@@ -531,20 +583,13 @@ function verdictLabel(r) {
 function renderChange(was, now) {
   const same = k => Math.abs(was[k] - now[k]) < 0.005;
   const costSame = ['cost_min', 'cost_max', 'charges_min', 'charges_max', 'discount_min', 'discount_max'].every(same);
-  const sideSame = same('advantage_min') && same('advantage_max');
-  const note = !costSame ? 'The cost range changed. Dashed outlines show it before your answers.'
-    : sideSame ? 'Cost unchanged by this answer.' : 'Cost unchanged; this affects which way is cheaper.';
-  const top = Math.max(...[was, now].flatMap(r => [Math.abs(r.advantage_min), Math.abs(r.advantage_max)]), 1);
-  const row = (r, label, fill) => {
-    const from = 50 + r.advantage_min / top * 49, to = 50 + r.advantage_max / top * 49;
-    return h('div', { class: 'side-row' }, h('span', {}, label + ': ', h('strong', {}, verdictLabel(r))),
-      s('svg', { 'aria-hidden': 'true', focusable: 'false' },
-        s('line', { x1: '50%', x2: '50%', y1: 0, y2: 18, stroke: '#17150f', 'stroke-width': 2 }),
-        s('rect', { y: 4, height: 10, x: from + '%', width: Math.max(to - from, 0.8) + '%', fill, stroke: '#17150f', 'stroke-width': 1.5 })));
-  };
-  $('change').append(h('p', {}, h('strong', {}, note)), row(was, 'Before', '#fffdf7'), row(now, 'Now', '#17150f'),
-    h('p', { class: 'side-axis', 'aria-hidden': 'true' }, h('span', {}, '← paying over time cheaper'), h('span', {}, 'paying now cheaper →')));
-  announce(note + ' Before: ' + verdictLabel(was) + '. Now: ' + verdictLabel(now) + '.');
+  const range = r => wide(r, 'cost') ? money(r.cost_min) + ' to ' + money(r.cost_max) : money(r.cost_min);
+  const a = wide(was, 'cost'), b = wide(now, 'cost');
+  const note = costSame ? (was.verdict !== now.verdict ? 'Same cost, but your answer settles which way is cheaper.'
+    : 'Your answer left the cost unchanged. It affects which way is cheaper.')
+    : b < a - 0.005 ? 'Your answer closed ' + money(a - b) + ' of the gap.' : 'Your answer moved the cost.';
+  $('change').append(h('p', {}, h('strong', {}, note), costSame ? '' : ' It was ' + range(was) + '.'));
+  announce(note + ' ' + spoken());
 }
 
 // how the tested cases divide between the two choices, before and after the last answer
@@ -558,19 +603,23 @@ function renderSplit(r, before) {
   box.textContent = '';
   if (!num(r.share_pay_now) || !num(r.share_plan) || r.n_scenarios < 2) return;
   const c = sides(r);
-  const words = x => 'paying now ' + x.now + ', plan ' + x.plan + (x.tie ? ', no difference ' + x.tie : '') + ' of ' + x.n;
-  const width = v => (v / c.n * 100) + '%';
-  box.append(h('p', { class: 'split-count' }, 'Cheaper in: ', h('strong', {}, words(c))),
-    s('svg', { 'aria-hidden': 'true', focusable: 'false' },
-      s('rect', { x: 0, y: 1, height: 12, width: width(c.now), fill: '#17150f' }),
-      s('rect', { x: width(c.now + c.tie), y: 1, height: 12, width: width(c.plan), fill: '#fffdf7', stroke: '#17150f', 'stroke-width': 1.5 })),
-    h('p', { class: 'split-note' }, 'Share of assumed cases, not a probability.' + (before && before.n_scenarios > 1 ? ' Before this answer: ' + words(sides(before)) + '.' : '')));
+  const n = x => x.toLocaleString('en-US');
+  const part = (kind, count, label) => count ? h('span', { class: 'split-part ' + kind, style: 'flex-grow:' + count }) : null;
+  box.append(
+    h('div', { class: 'split-ends' },
+      h('p', {}, 'Paying now cheaper ', h('strong', {}, n(c.now))),
+      h('p', {}, 'Plan cheaper ', h('strong', {}, n(c.plan)))),
+    h('div', { class: 'split-bar', 'aria-hidden': 'true' }, part('now', c.now), part('tie', c.tie), part('plan', c.plan)),
+    h('p', { class: 'split-note' }, 'Out of ' + n(c.n) + ' assumed cases, not a probability.' + (c.tie ? ' ' + n(c.tie) + ' came out the same.' : '') +
+      (before && before.n_scenarios > 1 ? ' Before this answer: ' + n(sides(before).now) + ' to ' + n(sides(before).plan) + '.' : '')));
 }
 
-// keep the verdict, the split and the next question on screen together
-function showVerdict() {
-  const { top, bottom } = $('headline').getBoundingClientRect();
-  if (top < 0 || bottom > window.innerHeight / 2) $('headline').scrollIntoView({ block: 'start' });
+// keep the verdict, the cost and the next question on screen together
+function showVerdict(arrive) {
+  const tag = $('ticket').getBoundingClientRect(), q = $('question').getBoundingClientRect();
+  if (!arrive && tag.top >= 0 && q.bottom <= window.innerHeight) return;
+  if (tag.top + window.scrollY < 170 && q.bottom + window.scrollY <= window.innerHeight) window.scrollTo(0, 0);
+  else $('ticket').scrollIntoView({ block: 'start' });
 }
 
 async function answer(term, value) {
@@ -588,6 +637,7 @@ async function answer(term, value) {
   }
   if (control) describeSlot(term);
   $('q-title').focus({ preventScroll: true });
+  drawGaps(before);
   renderChange(before, state.result);
   renderSplit(state.result, before);
   showVerdict();
@@ -609,9 +659,10 @@ function renderAnswered() {
           const control = $('f-' + term);
           delete state.answers[term];
           if (control) { control.value = ''; describeSlot(term); }
-          state.baseline = null;
+          const before = state.result;
           const outcome = await calculate();
           if (outcome === true) {
+            drawGaps(before);
             $('q-title').focus({ preventScroll: true });
             showVerdict();
           } else if (outcome === false) {
@@ -629,11 +680,10 @@ function renderResult() {
   $('stale').hidden = true;
   $('fresh').hidden = false;
   $('change').textContent = '';
-  const { lead, detail } = headline(r);
-  $('headline').textContent = '';
-  $('headline').append(...lead);
-  $('headline-detail').textContent = '';
-  $('headline-detail').append(...detail);
+  phase('result');
+  $('confirm').textContent = 'Print the tag again';
+  renderHeadline(r);
+  $('headline-detail').replaceChildren(...detailText(r));
   const warnings = $('warnings');
   warnings.textContent = '';
   if (Array.isArray(r.warnings) && r.warnings.length > 0) {
@@ -647,6 +697,7 @@ function renderResult() {
   renderBars(r);
   renderQuestion(r);
   renderAnswered();
+  drawGaps();
   lockAssumptions();
   const share = $('share');
   share.textContent = '';
@@ -791,7 +842,6 @@ async function applyOverrides(next) {
   const focused = $('assume-form').contains(document.activeElement) ? document.activeElement.id : 'assume-apply';
   state.overrides = next;
   state.baseline = null;
-  state.scale = 0;
   const outcome = await calculate();
   if (outcome === 'superseded') return false;
   if (!outcome) {
@@ -830,13 +880,31 @@ $('assume-form').addEventListener('submit', e => {
 
 /* ---- wiring ---- */
 
+$('more').open = innerWidth >= 760;
+
+let drawn = innerWidth;
+addEventListener('resize', () => {
+  if (innerWidth === drawn || !state.result) return;
+  drawn = innerWidth;
+  state.baseline = null;
+  drawGaps();
+});
+
 $('ad').addEventListener('submit', e => { e.preventDefault(); if (state.busy) return; calculate('headline'); });
 $('detail-close').addEventListener('click', () => $('detail').close());
+
+const ticketTitle = title => {
+  const [name, ...rest] = title.split(': ');
+  return rest.length ? [h('b', {}, name), h('span', { class: 'vh' }, ':'), ' ', h('span', {}, rest.join(': '))] : [title];
+};
 
 async function pickSample(id) {
   try {
     loadOffer(await api('/api/samples/' + encodeURIComponent(id)));
-    for (const b of $('samples').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
+    for (const b of $('samples').children) {
+      b.setAttribute('aria-pressed', String(b.dataset.id === id));
+      if (b.dataset.id === id) document.querySelector('.rail').scrollLeft = b.offsetLeft - 16;
+    }
   } catch (e) { fail(e.message); }
 }
 
@@ -894,7 +962,7 @@ $('own-form').addEventListener('submit', async e => {
   try {
     const samples = await api('/api/samples');
     for (const sample of samples) {
-      $('samples').append(h('button', { type: 'button', 'data-id': sample.id, 'aria-pressed': 'false', onclick: () => pickSample(sample.id) }, sample.title));
+      $('samples').append(h('button', { type: 'button', 'data-id': sample.id, 'aria-pressed': 'false', onclick: () => pickSample(sample.id) }, ...ticketTitle(sample.title)));
     }
     const first = samples.find(x => x.id === 'us-deferred') || samples.find(x => x.default) || samples[0];
     if (first) await pickSample(first.id);

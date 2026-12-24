@@ -3,69 +3,78 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Unsaid: what the 0% offer leaves out</title>
+<title>Unsaid: the price tag a 0% offer should have had</title>
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="preload" href="/static/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/app.css">
 </head>
-<body>
+<body class="shop" data-phase="offer">
 <a class="skip" href="#main">Skip to the offer</a>
 <header class="top">
-  <a class="brand" href="/"><img src="/static/logo.svg" alt="" width="36" height="36"><span>Unsaid<sup>*</sup></span></a>
+  <a class="brand" href="/"><img src="/static/logo.svg" alt="" width="34" height="34"><span>Unsaid</span></a>
   <nav aria-label="Pages"><a href="/precheck">Check your own ad copy</a></nav>
 </header>
 
+<div class="rail">
+  <div id="samples" class="samples" role="group" aria-label="Sample offers"></div>
+  <a class="own-link" href="#own">Use my own offer</a>
+</div>
+
 <main id="main">
-  <h1>Read what the offer <span class="gap">doesn’t</span> say.</h1>
-  <p class="lede">Fill or confirm the blanks, then see what paying over time costs. No sign-up.</p>
-
-  <div class="picker">
-    <div id="samples" class="samples" role="group" aria-label="Sample offers"></div>
-    <a href="#own">Use my own offer</a>
-  </div>
-
   <p id="error" class="error" role="alert" hidden></p>
 
-  <div class="layout">
-    <form id="ad" class="ad" aria-labelledby="ad-title" novalidate>
-      <p class="kicker" id="ad-title">The offer</p>
-      <div id="quick" class="quick" hidden>
-        <h2 class="quick-title">Check the terms, then confirm</h2>
-        <p id="quick-notice" class="stale" hidden></p>
-        <ul id="quick-known"></ul>
-        <p id="quick-blank"></p>
-        <button type="submit" class="primary" id="confirm-top" disabled>These are right. Work out the cost</button>
-        <p><a href="#slots">Correct or fill them below</a></p>
+  <div class="floor">
+    <form id="ad" class="ad" aria-label="The offer and its terms" novalidate>
+      <div id="ad-copy" class="poster" role="group" aria-label="The ad">Loading the sample offer…</div>
+
+      <div class="terms-col">
+        <div class="intro">
+          <h1>The price tag this ad should have had</h1>
+          <p class="lede">Yellow is what the ad does not say. Fill in what you know, leave the rest.</p>
+        </div>
+        <div class="tag terms">
+          <div class="offer-only versus">
+            <p class="versus-k">The ad says</p>
+            <p class="versus-v" id="claim-offer"></p>
+            <p class="versus-k">And it adds</p>
+            <p class="versus-v"><span id="hole" class="hole">not said</span></p>
+          </div>
+          <h2 class="result-only terms-title">What the tag is based on</h2>
+          <p id="quick-notice" class="notice" hidden></p>
+          <div id="slots"></div>
+          <p id="slot-note" class="slot-note">A blank stays unknown. It never counts as zero.</p>
+          <button type="submit" class="primary" id="confirm" disabled>Print the real price tag</button>
+        </div>
       </div>
-      <div id="ad-copy" class="ad-copy">Loading the sample offer…</div>
-      <h2 class="fine-title"><span aria-hidden="true">*</span>The fine print, blanks included</h2>
-      <p class="fine-help">Correct anything that is wrong. Leave a blank empty if you don’t know. Empty never means zero.</p>
-      <div id="slots"></div>
-      <button type="submit" class="primary" id="confirm" disabled>These are right. Work out the cost</button>
     </form>
 
     <section id="results" class="results" aria-labelledby="results-title">
       <h2 id="results-title" class="vh">Result</h2>
-      <div id="waiting" class="waiting">
-        <p><strong>Nothing is calculated yet.</strong> Check the blanks in the offer, then confirm.</p>
-      </div>
+      <p id="waiting" class="vh">Nothing is calculated yet. Check the terms, then print the real price tag.</p>
       <div id="output" hidden>
-        <p id="stale" class="stale" hidden>You changed a value. Confirm the blanks again to recalculate.</p>
+        <p id="stale" class="notice" hidden>You changed a term. Print the tag again to update it.</p>
         <div id="fresh">
-          <p id="headline" class="headline" tabindex="-1"></p>
-          <div id="split" class="split"></div>
-          <section id="question" class="question" aria-labelledby="q-title"></section>
-          <p id="headline-detail" class="headline-detail"></p>
-          <div id="warnings" class="stale" role="alert" hidden></div>
-          <p class="hint">Tap any <span class="numdemo">underlined number</span> to see how it was worked out.</p>
-          <div id="breakeven"></div>
-          <section aria-labelledby="bar-title" class="costs">
-            <h3 id="bar-title">What the plan costs on top of paying now</h3>
-            <div id="change"></div>
-            <div id="bars"></div>
-            <p class="key"><span class="swatch solid" aria-hidden="true"></span>Solid: in every combination <span class="swatch hatch" aria-hidden="true"></span>Hatched: depends on blanks <span class="swatch ghost" aria-hidden="true"></span>Dashed outline: range before your answers</p>
-          </section>
-          <div id="answered"></div>
-          <p id="share" class="share"></p>
+          <div id="ticket" class="tag ticket">
+            <div id="headline" class="headline" tabindex="-1" role="group" aria-label="Verdict and extra cost"></div>
+            <div id="bars" class="lines"></div>
+            <div id="change" class="change"></div>
+            <div id="split" class="split"></div>
+          </div>
+          <div class="side">
+            <section id="question" class="question" aria-labelledby="q-title"></section>
+            <div id="answered"></div>
+            <div id="warnings" class="notice" role="alert" hidden></div>
+            <div id="breakeven"></div>
+          </div>
+          <details class="more" id="more">
+            <summary>How to read this tag</summary>
+            <div class="more-cols">
+              <p>A yellow gap is money the ad does not mention. Its width is the size of what is still unknown, drawn to the same scale on every line. When you fill a blank, its gap closes and so does the total.</p>
+              <p id="headline-detail"></p>
+              <p id="share"></p>
+              <p>Tap any <span class="numdemo">underlined number</span> to see the month-by-month cash flows and where each input came from.</p>
+            </div>
+          </details>
         </div>
         <details id="assumptions" class="assume">
           <summary id="assume-title">Assumed ranges, editable</summary>
@@ -77,10 +86,13 @@
   </div>
 
   <section id="own" class="own" aria-labelledby="own-title">
-    <h2 id="own-title">Use your own offer</h2>
+    <div>
+      <h2 id="own-title">Bring your own ad</h2>
+      <p>Paste the wording or upload a screenshot. Unsaid reads the terms it states and leaves a gap for each one it does not.</p>
+    </div>
     <form id="own-form">
       <label for="own-text">Paste the offer text</label>
-      <textarea id="own-text" rows="5"></textarea>
+      <textarea id="own-text" rows="4"></textarea>
       <label for="own-file">Or upload a screenshot</label>
       <input id="own-file" type="file" accept="image/*">
       <button type="submit" class="secondary">Find the blanks</button>
@@ -103,6 +115,7 @@
 
 <div id="live" class="vh" role="status" aria-live="polite"></div>
 <noscript><p class="error">This page needs JavaScript.</p></noscript>
+<script src="/static/art.js" defer></script>
 <script src="/static/app.js" defer></script>
 </body>
 </html>
