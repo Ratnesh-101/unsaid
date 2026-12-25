@@ -1,5 +1,7 @@
 # Unsaid: what the 0% offer leaves out
 
+**Live demo:** https://unsaid-l1mg.onrender.com (no sign-up). Free hosting: the first load can take about a minute.
+
 **Tagline:** See what a 0% or no-cost EMI ad doesn't say, and when paying now is cheaper.
 
 **Code:** https://github.com/Ratnesh-101/unsaid · **Walkthrough video:** `docs/demo.webm` in the repo
