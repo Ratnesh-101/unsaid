@@ -791,8 +791,19 @@ function renderSplit(r, before) {
       (before && before.n_scenarios > 1 ? ' Before this answer: ' + n(sides(before).now) + ' to ' + n(sides(before).plan) + '.' : '')));
 }
 
+// after an answer on a phone: the changed total and the next step, both on screen
+function showOnPhone() {
+  const top = id => $(id).getBoundingClientRect().top + window.scrollY;
+  const bottom = id => $(id).getBoundingClientRect().bottom + window.scrollY;
+  // a newly settled verdict shows its reason; otherwise the next question
+  const next = !$('decided').hidden && document.activeElement === $('d-title') ? 'decided' : $('question').hidden ? 'decided' : 'question';
+  const needed = bottom(next) - window.innerHeight + 8;
+  window.scrollTo(0, Math.min(top('bar-cost') - 36, Math.max(top('ticket') - 6, needed)));
+}
+
 // keep the verdict, the cost and the next question on screen together
 function showVerdict(arrive) {
+  if (!arrive && window.innerWidth < 760) { showOnPhone(); return; }
   const tag = $('ticket').getBoundingClientRect(), q = $('question').getBoundingClientRect();
   if (!arrive && tag.top >= 0 && q.bottom <= window.innerHeight) return;
   if (tag.top + window.scrollY < 170 && q.bottom + window.scrollY <= window.innerHeight) window.scrollTo(0, 0);
@@ -820,6 +831,8 @@ async function answer(term, value) {
   state.decidedSeen = before.verdict !== 'cant_tell';
   if (before.verdict === 'cant_tell' && state.result.verdict !== 'cant_tell') state.decidedBy = term;
   renderDecided(state.result);
+  // a verdict already read gives way to the question being answered, on narrow screens
+  $('decided').classList.toggle('read', state.decidedSeen && !$('question').hidden);
   focusResult();
   drawGaps(before);
   renderChange(before, state.result);
