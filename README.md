@@ -55,7 +55,7 @@ python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt && 
 
 Then open <http://127.0.0.1:8000>. The Windows line was tested on a copy of the project on Windows 11 with Python 3.13. GitHub Actions installs the requirements and runs the tests and the offline benchmark on Linux, macOS and Windows (browser tests skipped there). The macOS / Linux line was tested on a fresh copy on Linux with Python 3.13; it has not been tried on a Mac.
 
-Tests: `453 passed` on Windows with `requirements-dev.txt` and Edge. The browser tests use Edge, or Playwright's Chromium if Edge is missing, and are skipped when neither is installed.
+Tests: `526 passed` on Windows with `requirements-dev.txt` and Edge. The browser tests use Edge, or Playwright's Chromium if Edge is missing, and are skipped when neither is installed.
 
 ```powershell
 .venv\Scripts\python -m pytest -q
