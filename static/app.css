@@ -421,7 +421,23 @@ body[data-phase="result"]:has(#stale[hidden]) .terms .primary { background: none
 .report section { margin-top: 22px; }
 .report section > h3 { border-bottom: 3px solid var(--ink); padding-bottom: 6px; }
 .report blockquote { margin: 8px 0; padding: 12px 14px; background: #eef2f4; white-space: pre-wrap; }
-.report .term { border-bottom: 1px solid var(--rule); padding: 18px 0; }
+.report .term { border-bottom: 1px solid var(--rule); padding: 14px 0; }
+.report { container-type: inline-size; }
+.report h4 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; font-size: 1.05rem; line-height: 1.2; }
+.report h4 .status-tag { margin-left: 0; }
+.proof { display: grid; gap: 0 28px; margin-top: 4px; }
+.proof-ad { border: 2px solid var(--ink); padding: 14px 16px; margin-top: 12px; }
+.proof-words { white-space: pre-wrap; font-size: 1.15rem; line-height: 1.35; font-weight: 600; font-stretch: 92%; margin: 0; }
+.voids { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
+.voids li { display: flex; align-items: center; gap: 8px; }
+.void { flex: 1; background: var(--unsaid); padding: 7px 10px; font-weight: 700; }
+.void.unclear { background: repeating-linear-gradient(135deg, var(--unsaid) 0 7px, #fff 7px 14px); }
+.mark-n { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border: 2px solid var(--ink); border-radius: 50%; font-size: .85rem; font-weight: 800; }
+.all-said { margin-top: 14px; font-weight: 700; }
+@container (min-width: 600px) {
+  .proof { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: start; }
+  .proof.clean { grid-template-columns: minmax(0, 1fr); }
+}
 .report p { margin-top: 8px; max-width: 74ch; }
 .report .num { font-weight: 700; }
 .status-tag { background: var(--unsaid); padding: 2px 8px; margin-left: 10px; font-size: .92rem; font-weight: 550; font-stretch: 100%; }
@@ -459,8 +475,18 @@ body[data-phase="result"]:has(#stale[hidden]) .terms .primary { background: none
   .report h3 { font-size: 9.5pt; margin: 6pt 0 1pt; }
   .report section { margin-top: 6pt; }
   .report p, .report blockquote { margin: 1pt 0; }
+  .report { container-type: normal; }
+  .proof { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 0 14pt; align-items: start; }
+  .proof.clean { grid-template-columns: 1fr; }
+  .proof-ad { padding: 6pt 8pt; margin-top: 4pt; }
+  .proof-words { font-size: 9.5pt; }
+  .voids { gap: 3pt; margin-top: 6pt; }
+  .void { padding: 2pt 6pt; }
+  .void, .void.unclear { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .report h4 { font-size: 9.5pt; gap: 4pt; }
+  .mark-n { width: 11pt; height: 11pt; font-size: 7pt; border-width: 1pt; }
   .report .term { padding: 3pt 0; }
-  .report blockquote { padding: 2pt 8pt; }
+  .report blockquote { padding: 2pt 8pt; border-left: 2pt solid #000; background: #fff; }
   .report p { max-width: none; }
   body { display: block; min-height: 0; }
   body[data-phase="result"] .ad { grid-template-columns: 1fr !important; }

@@ -123,13 +123,21 @@ function render(report, adText) {
   box.append(...[
     h('h2', {}, 'Offer precheck: ' + (missing.length ? missing.length + (missing.length === 1 ? ' term' : ' terms') + ' to add or clarify' : 'no missing terms found')),
     h('p', {}, 'Market: ' + (report.market === 'IN' ? 'India' : report.market === 'US' ? 'United States' : report.market) + '. Run on ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '. Not legal advice.'),
-    adText ? h('section', {}, h('h3', {}, 'Copy checked'), h('blockquote', {}, adText)) : null,
-    h('section', {}, missing.map(m => h('div', { class: 'term' },
-      h('h3', {}, m.label || m.term, h('span', { class: 'status-tag' }, m.status)),
-      m.effect && m.effect.text ? h('p', {}, h('strong', {}, 'Why it matters: '), effectText(m, report.market)) : null,
-      ((m.effect && m.effect.detail && m.effect.detail.assumptions) || []).map(a =>
-        h('p', { class: 'range-source' }, 'Assumed range for ' + a.label + ': ' + rangeText(a, report.market) + '. ', ...provenance(a))),
-      m.suggested_wording ? [h('p', {}, h('strong', {}, 'Suggested wording (fill the blanks with your real terms):')), h('blockquote', {}, m.suggested_wording)] : null))),
+    // a corrected proof: the copy with its gaps on one side, the wording for each on the other
+    h('div', { class: 'proof' + (missing.length ? '' : ' clean') },
+      h('section', { class: 'proof-copy' }, h('h3', {}, 'Copy checked'),
+        h('div', { class: 'proof-ad' },
+          adText ? h('p', { class: 'proof-words' }, adText) : null,
+          missing.length ? h('ul', { class: 'voids' }, missing.map((m, i) => h('li', {},
+            h('span', { class: 'mark-n' }, String(i + 1)),
+            h('span', { class: 'void' + (m.status === 'ambiguous' ? ' unclear' : '') }, (m.label || m.term) + (m.status === 'ambiguous' ? ': unclear' : ': not said')))))
+            : h('p', { class: 'all-said' }, 'Nothing to add. Every term checked is stated.'))),
+      missing.length ? h('section', { class: 'proof-notes' }, h('h3', {}, 'Corrections'), missing.map((m, i) => h('div', { class: 'term' },
+        h('h4', {}, h('span', { class: 'mark-n' }, String(i + 1)), m.label || m.term, h('span', { class: 'status-tag' }, m.status)),
+        m.suggested_wording ? [h('p', { class: 'vh' }, 'Suggested wording, fill the blanks with your real terms:'), h('blockquote', {}, m.suggested_wording)] : null,
+        m.effect && m.effect.text ? h('p', {}, h('strong', {}, 'Why it matters: '), effectText(m, report.market)) : null,
+        ((m.effect && m.effect.detail && m.effect.detail.assumptions) || []).map(a =>
+          h('p', { class: 'range-source' }, 'Assumed range for ' + a.label + ': ' + rangeText(a, report.market) + '. ', ...provenance(a)))))) : null),
     (report.references || []).length ? h('section', {}, h('h3', {}, 'References'), report.references.map(r => h('div', {},
       h('p', {}, /^https?:\/\//i.test(r.url || '') ? h('a', { href: r.url, rel: 'noopener noreferrer' }, r.title) : h('strong', {}, r.title),
         [r.scope, r.paragraph && (r.paragraph.includes(',') ? 'Paragraphs ' : 'Paragraph ') + r.paragraph].filter(Boolean).map((x, i) => (i ? ' ' : '. ') + x)),
