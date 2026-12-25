@@ -48,7 +48,7 @@ const isLink = url => /^https?:\/\//i.test(url || '');
 
 function provenance(a) {
   return ['Status: ' + (a.status || 'unverified') + '. ',
-    isLink(a.source_url) ? h('span', {}, 'Source: ', h('a', { class: 'url', href: a.source_url, rel: 'noopener noreferrer' }, a.source_url), '. ') : 'No source link. '];
+    isLink(a.source_url) ? h('span', {}, 'Source: ', h('a', { class: 'url', href: a.source_url, rel: 'noopener noreferrer' }, a.source_url)) : 'No source link. '];
 }
 
 function shown(name, v, market) {

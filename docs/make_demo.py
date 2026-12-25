@@ -1,9 +1,9 @@
-"""Record docs/demo.webm: a ~60s walkthrough of the sofa app.
+"""Record docs/demo.webm: a ~60s walkthrough of the price tag and the pre-publish proof.
 
 Run from anywhere with `python docs/make_demo.py`. The script boots
 `app.main:app` under uvicorn on a free port (with GEMINI_API_KEY stripped
 from the environment), records a headless Edge session at 390x844 while
-clicking through the us-deferred sample and the /precheck flow, then moves
+going through the phone offer and its /precheck report, then moves
 the clip to docs/demo.webm. The uvicorn subprocess is always stopped in a
 `finally:` block.
 """
@@ -22,9 +22,7 @@ import urllib.request
 from pathlib import Path
 
 from playwright.sync_api import (
-    Locator,
     Page,
-    TimeoutError as PlaywrightTimeoutError,
     sync_playwright,
 )
 
@@ -33,8 +31,6 @@ DOCS_DIR = REPO_ROOT / "docs"
 VIDEO_PATH = DOCS_DIR / "demo.webm"
 VIDEO_LIMIT = 8 * 1024 * 1024  # the final clip must stay under 8 MiB
 
-QUESTION_PAUSE_MS = 3_500  # dwell time after each answered question
-QUESTION_BUDGET_S = 40.0   # hard cap on the whole interview phase
 TARGET_DURATION_S = 55.0   # tail top-up keeps the clip in the ~55-65s window
 
 
@@ -86,134 +82,57 @@ def stop_server(proc: subprocess.Popen | None) -> None:
         proc.wait(timeout=5)
 
 
-def first_visible(locator: Locator) -> Locator | None:
-    """Return the first visible match of `locator`, or None."""
-    for i in range(locator.count()):
-        nth = locator.nth(i)
-        try:
-            if nth.is_visible():
-                return nth
-        except Exception:  # element detached between count() and check
-            continue
-    return None
-
-
-def try_wait_visible(page: Page, selector: str, timeout_ms: int) -> None:
-    """Wait for a selector to become visible; ignore timeouts."""
-    try:
-        page.wait_for_selector(selector, state="visible", timeout=timeout_ms)
-    except PlaywrightTimeoutError:
-        pass
-
-
-def pause_rest_of(page: Page, total_ms: int, anchor_monotonic: float) -> None:
-    """Wait so that `total_ms` elapses in total since `anchor_monotonic`."""
-    remaining = total_ms - int((time.monotonic() - anchor_monotonic) * 1000)
-    if remaining > 0:
-        page.wait_for_timeout(remaining)
-
-
-def show_home(page: Page, base: str) -> None:
-    """Load `/` (us-deferred sofa sample loads by default) and confirm it."""
+def walk_through(page: Page, base: str) -> None:
+    """The phone offer: print the tag, drag, answer, settle, open the cases."""
     page.goto(f"{base}/")
-    page.wait_for_timeout(1_500)
-    page.mouse.wheel(0, 160)      # slight scroll to show the sample
-    page.wait_for_timeout(900)
-    page.mouse.wheel(0, -160)
-    page.wait_for_timeout(1_600)  # ~4s on the home screen
-
+    page.wait_for_function("() => !document.querySelector('#confirm').disabled")
+    page.wait_for_timeout(4_000)
     page.click("#confirm")
+    page.wait_for_selector("#q-slider")
+    page.wait_for_timeout(4_500)
+
+    page.locator("#cases-title").scroll_into_view_if_needed()
+    page.locator("#cases-title").click()
+    page.wait_for_selector("#cases-note:not(:empty)")
+    page.locator("#allcases").evaluate("e => e.scrollIntoView({block: 'center'})")
+    page.wait_for_timeout(4_500)
+    page.locator("#cases-title").click()
+    page.locator("#q-slider").evaluate("e => e.scrollIntoView({block: 'center'})")
+    page.wait_for_timeout(600)
+
+    slider = page.locator("#q-slider")
+    slider.scroll_into_view_if_needed()
+    box = slider.bounding_box()
+    y = box["y"] + box["height"] / 2
+    page.mouse.move(box["x"] + box["width"] / 2, y)
+    page.mouse.down()
+    for share in (0.35, 0.15, 0.5):
+        page.mouse.move(box["x"] + box["width"] * share, y, steps=14)
+        page.wait_for_timeout(1_400)
+    page.mouse.up()
+    page.locator("#q-input").fill("3000")
+    page.wait_for_timeout(1_200)
+    page.locator("#question button", has_text="Answer").click()
+    page.wait_for_timeout(4_500)
+    page.locator("#question .choices button", has_text="Use savings").click()
+    page.wait_for_selector("#decided:not([hidden])")
     page.wait_for_timeout(5_000)
 
 
-def pick_answer(prompt: str) -> str:
-    """Map a question's wording to a sensible demo answer."""
-    if "each month" in prompt:
-        return "100"
-    if "apr" in prompt or "rate" in prompt:
-        return "29.99"
-    if "less would you pay" in prompt:
-        return "50"
-    return "0"
-
-
-def answer_questions(page: Page, deadline: float) -> None:
-    """Answer the #question interview until it hides (or the budget runs out)."""
-    question = page.locator("#question").first
-    for _ in range(10):  # hard cap on question count
-        if time.monotonic() > deadline:
-            break
-        if question.count() == 0 or not question.is_visible():
-            break
-
-        text_input = question.locator("#q-input").first
-        has_input = text_input.count() > 0 and text_input.is_visible()
-        choice = first_visible(question.locator(".choices button:not(.idk)"))
-        if not has_input and choice is None:
-            break
-
-        if has_input:
-            try:
-                prompt = (question.inner_text() or "").lower()
-            except Exception:
-                prompt = ""
-            text_input.fill(pick_answer(prompt))
-            page.wait_for_timeout(300)
-            submit = question.locator("button[type='submit']").first
-            if submit.count() > 0 and submit.is_visible():
-                submit.click()
-            else:
-                text_input.press("Enter")
-        else:
-            # Prefer the interesting options, fall back to the first choice.
-            for wanted in ("Deferred", "Use savings"):
-                preferred = first_visible(
-                    question.locator(".choices button:not(.idk)").filter(has_text=wanted)
-                )
-                if preferred is not None:
-                    choice = preferred
-                    break
-            choice.click()
-
-        page.wait_for_timeout(QUESTION_PAUSE_MS)
-
-
-def show_number_detail(page: Page) -> None:
-    """Open the first visible .num chip and peek at the #detail dialog."""
-    chip = first_visible(page.locator("#output .num"))
-    if chip is None:
-        return
-    opened = time.monotonic()
-    chip.click()
-    try_wait_visible(page, "#detail", 5_000)  # ~4s with the dialog open
-    pause_rest_of(page, 4_000, opened)
-
-    close = page.locator("#detail-close").first
-    if close.count() > 0:
-        try:
-            close.click(timeout=5_000)
-        except PlaywrightTimeoutError:
-            pass
-    page.wait_for_timeout(2_000)
-
-
 def show_precheck(page: Page, base: str) -> None:
-    """Run /precheck for us-deferred and hold on the #report."""
+    """The other view: the same offer as a corrected proof."""
     page.goto(f"{base}/precheck")
-    page.wait_for_timeout(800)
-    try:
-        page.select_option("#pre-sample", value="us-deferred")
-    except PlaywrightTimeoutError:
-        page.select_option("#pre-sample", label="us-deferred")
-    page.wait_for_timeout(600)
-
-    submitted = time.monotonic()
+    page.wait_for_selector("#pre-sample option[value=in-nocost]", state="attached")
+    page.wait_for_timeout(1_200)
+    page.select_option("#pre-sample", value="in-nocost")
     page.click("#pre-form button[type='submit']")
-    try_wait_visible(page, "#report", 15_000)
-    pause_rest_of(page, 2_500, submitted)
-    for _ in range(6):  # scroll through the report
-        page.mouse.wheel(0, 420)
-        page.wait_for_timeout(1_300)
+    page.wait_for_selector("#report", state="visible")
+    page.locator("#report").evaluate("e => e.scrollIntoView({block: 'start'})")
+    page.wait_for_timeout(2_000)
+    page.locator(".proof-ad").evaluate("e => e.scrollIntoView({block: 'start'})")
+    page.wait_for_timeout(5_500)
+    page.locator(".proof-notes").evaluate("e => e.scrollIntoView({block: 'start'})")
+    page.wait_for_timeout(4_000)
 
 
 def hold_for_target_length(page: Page, started: float) -> None:
@@ -259,9 +178,7 @@ def record_demo(tmp_dir: str, port: int) -> None:
         page = context.new_page()
         page.set_default_timeout(10_000)
         try:
-            show_home(page, base)
-            answer_questions(page, deadline=time.monotonic() + QUESTION_BUDGET_S)
-            show_number_detail(page)
+            walk_through(page, base)
             show_precheck(page, base)
             hold_for_target_length(page, started)
         finally:

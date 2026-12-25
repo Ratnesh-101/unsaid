@@ -1002,7 +1002,7 @@ function provenance(e) {
   if (e.status === 'edited by you') return ['Status: edited by you, no source for these values. '];
   const url = /^https?:\/\//i.test(e.source_url || '') ? e.source_url : null;
   return ['Status: ' + (e.status || 'unverified') + '. ',
-    url ? ['Source: ', h('a', { href: url, rel: 'noopener noreferrer', target: '_blank' }, url), '. '] : 'No source link. '];
+    url ? ['Source: ', h('a', { href: url, rel: 'noopener noreferrer', target: '_blank' }, url)] : 'No source link. '];
 }
 
 function rangeText(e) {
