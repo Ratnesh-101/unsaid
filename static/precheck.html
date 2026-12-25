@@ -5,27 +5,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unsaid precheck: what your offer copy leaves out</title>
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="preload" href="/static/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body class="precheck">
 <a class="skip" href="#main">Skip to the precheck</a>
 <header class="top">
-  <a class="brand" href="/"><img src="/static/logo.svg" alt="" width="36" height="36"><span>Unsaid<sup>*</sup></span></a>
+  <a class="brand" href="/"><img src="/static/logo.svg" alt="" width="34" height="34"><span>Unsaid</span></a>
   <nav aria-label="Pages"><a href="/">Check an offer as a buyer</a></nav>
 </header>
-<main id="main" class="narrow">
-  <h1>Proofread your offer for <span class="gap">blanks</span>.</h1>
-  <p class="lede">Paste the copy, get a printable list of the cost terms it leaves out. Not legal advice.</p>
-  <form id="pre-form">
-    <label for="pre-sample">Start from a sample</label>
-    <select id="pre-sample"><option value="">My own copy (below)</option></select>
-    <label for="pre-text">Offer copy</label>
-    <textarea id="pre-text" rows="7"></textarea>
-    <button type="submit" class="primary">Run the precheck</button>
-  </form>
-  <p id="error" class="error" role="alert" hidden></p>
-  <p id="status" role="status"></p>
-  <article id="report" class="report" tabindex="-1" hidden></article>
+<main id="main">
+  <div class="pre-start">
+    <h1>Find the gaps before the ad goes up</h1>
+    <p class="lede">Paste the copy and get a printable list of the cost terms it leaves out. Not legal advice.</p>
+    <form id="pre-form">
+      <label for="pre-sample">Start from a sample</label>
+      <select id="pre-sample"><option value="">My own copy (below)</option></select>
+      <label for="pre-text">Offer copy</label>
+      <textarea id="pre-text" rows="8"></textarea>
+      <button type="submit" class="primary">Run the precheck</button>
+    </form>
+    <p id="error" class="error" role="alert" hidden></p>
+    <p id="status" role="status"></p>
+  </div>
+  <div class="report-col">
+    <div id="pre-empty" class="pre-empty">
+      <p>Each missing term gets three things here:</p>
+      <ul>
+        <li>what leaving it out could cost a buyer</li>
+        <li>the assumed range behind that figure, with its source</li>
+        <li>suggested wording, with blanks for your real terms</li>
+      </ul>
+    </div>
+    <article id="report" class="report tag" tabindex="-1" hidden></article>
+  </div>
 </main>
 <footer>
   <p>Not legal advice. A precheck cannot say whether an ad complies with any law. Ask a qualified adviser.</p>

@@ -6,7 +6,7 @@ def test_verdict_split_and_question_fit_the_first_screen(browser, server_url, wi
     page = browser.new_page(viewport={"width": width, "height": height})
     try:
         page.goto(server_url + "/")
-        page.locator("#confirm-top").click()
+        page.locator("#confirm").click()
         page.locator("#split").get_by_text("not a probability").wait_for()
         for part in ("#headline", "#split", "#question"):
             box = page.locator(part).bounding_box()

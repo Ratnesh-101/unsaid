@@ -135,7 +135,7 @@ def _pick(scenarios, grid, unknowns, verdict):
     return max(candidates, key=lambda c: c[0])[1]
 
 
-def evaluate(offer, known=None, overrides=None, points=5):
+def evaluate(offer, known=None, overrides=None, points=5, cases=False):
     if not isinstance(offer, dict):
         raise ValueError("offer must be an object")
     market = offer.get("market")
@@ -244,6 +244,7 @@ def evaluate(offer, known=None, overrides=None, points=5):
         if (key, rate) not in pv_cache:
             pv_cache[key, rate] = engine.present_value(outflows, rate)
         charges = sum(outflows) - price
+        fee_cost = inputs["fee"] * (1 + engine.GST if market == "IN" else 1)
         apr = None
         if discount < price:
             if (key, discount) not in apr_cache:
@@ -252,7 +253,7 @@ def evaluate(offer, known=None, overrides=None, points=5):
         scenarios.append({
             "inputs": inputs, "alt_rate": rate, "outflows": outflows, "rows": rows,
             "advantage": pv_cache[key, rate] - (price - discount), "charges": charges,
-            "discount": discount, "total_cost": charges + discount, "apr": apr,
+            "fee_cost": fee_cost, "interest_cost": charges - fee_cost, "discount": discount, "total_cost": charges + discount, "apr": apr,
             "break_even": price - pv_cache[key, rate],
         })
 
@@ -266,7 +267,8 @@ def evaluate(offer, known=None, overrides=None, points=5):
         verdict = "cant_tell"
     result = {"verdict": verdict, "implied_rate": implied_rate, "share_pay_now": sum(a > TOLERANCE for a in advantages) / len(advantages),
               "share_plan": sum(a < -TOLERANCE for a in advantages) / len(advantages)}
-    for label, field in (("advantage", "advantage"), ("charges", "charges"), ("discount", "discount"),
+    for label, field in (("advantage", "advantage"), ("charges", "charges"), ("fee_cost", "fee_cost"),
+                         ("interest_cost", "interest_cost"), ("discount", "discount"),
                          ("cost", "total_cost"), ("apr", "apr"), ("break_even", "break_even")):
         result[f"{label}_min"], result[f"{label}_max"] = span(field)
     ranked = sorted(scenarios, key=lambda s: s["total_cost"])
@@ -278,4 +280,7 @@ def evaluate(offer, known=None, overrides=None, points=5):
     result.update({"question": _pick(scenarios, grid, unknowns, verdict), "unknowns": unknowns,
                    "assumptions_used": {name: entries[name] for name in used}, "weighting": WEIGHTING,
                    "n_scenarios": len(scenarios), "example_flows": examples, "warnings": warnings})
+    if cases:
+        # read-only: how much paying now saves in each tested case (negative: the plan is cheaper)
+        result["cases"] = [round(a, 2) if abs(a) > TOLERANCE else 0 for a in advantages]
     return result

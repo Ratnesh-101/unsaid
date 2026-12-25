@@ -2,7 +2,7 @@
   "id": "us-deferred",
   "title": "Sofa: no interest for 12 months",
   "market": "US",
-  "default": true,
+  "default": false,
   "ad_text": "FICTIONAL AD (invented brand, not a real offer)\nBrightnook Home\nThe Larkfield sofa, $1,200.\nNo interest if paid in full within 12 months* with the Brightnook Card.\n*Interest is charged from the purchase date if the promotional balance is not paid in full. Minimum monthly payments required. See card terms.",
   "fields": {
     "price": {

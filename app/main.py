@@ -21,7 +21,7 @@ from app.scenarios import evaluate
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "static"
 SAMPLES = ROOT / "data" / "samples"
-SAMPLE_IDS = ("us-deferred", "in-nocost", "disclosed-cheap")
+SAMPLE_IDS = ("in-nocost", "us-deferred", "disclosed-cheap")
 MAX_FILE = 5 * 1024 * 1024
 MAX_TEXT = 10_000
 MAX_BODY = MAX_FILE + 64 * 1024
@@ -216,6 +216,7 @@ class Evaluate(BaseModel):
     terms: dict = {}
     known: dict = {}
     overrides: dict = {}
+    cases: bool = False
 
 
 @app.post("/api/evaluate")
@@ -224,7 +225,7 @@ def api_evaluate(body: Evaluate):
     if body.months > 120:
         raise HTTPException(422, "months must be 120 or fewer")
     try:
-        return evaluate(offer, body.known, body.overrides)
+        return evaluate(offer, body.known, body.overrides, cases=body.cases)
     except (ValueError, TypeError, KeyError, AttributeError, OverflowError, ZeroDivisionError) as exc:
         detail = str(exc).encode("ascii", "backslashreplace").decode("ascii")
         raise HTTPException(422, detail or "invalid input") from None

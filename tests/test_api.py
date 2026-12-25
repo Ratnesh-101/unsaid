@@ -26,7 +26,7 @@ def no_key(monkeypatch):
 def test_samples_work_without_key(no_key):
     listing = client.get("/api/samples").json()
     assert [s["id"] for s in listing] == list(main.SAMPLE_IDS)
-    assert [s["id"] for s in listing if s["default"]] == ["us-deferred"]
+    assert [s["id"] for s in listing if s["default"]] == ["in-nocost"]
     for item in listing:
         sample = client.get(f"/api/samples/{item['id']}").json()
         assert set(sample) == {"id", "title", "market", "ad_text", "fields"}
