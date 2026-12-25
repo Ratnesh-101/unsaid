@@ -118,7 +118,16 @@ async function api(url, options) {
 
 /* ---- the offer and its blanks ---- */
 
+/* ---- your own offer opens where the ad sits ---- */
+
+function showOwn(open) {
+  if (open) document.body.dataset.own = 'true';
+  else delete document.body.dataset.own;
+  document.querySelector('.own-link').setAttribute('aria-expanded', String(open));
+}
+
 function loadOffer(data, imageUrl) {
+  showOwn(false);
   state.seq++;
   $('quick-notice').textContent = data.notice || '';
   $('quick-notice').hidden = !data.notice;
@@ -149,7 +158,7 @@ function claimText() {
 }
 
 // text with the phrases Unsaid read as terms wrapped, so a row can light up its source
-function marked(text) {
+function marked(text, named) {
   const spans = [];
   for (const [name, f] of Object.entries(state.offer.fields)) {
     const at = f && f.snippet ? text.indexOf(f.snippet) : -1;
@@ -161,12 +170,14 @@ function marked(text) {
   for (const [a, b, name] of spans) {
     if (b <= pos) continue;
     const start = Math.max(a, pos);
-    out.push(text.slice(pos, start), h('mark', { 'data-term': name }, text.slice(start, b)));
+    out.push(text.slice(pos, start), h('mark', { 'data-term': name, 'data-label': named ? SHORT[name] || LABELS[name] : null }, text.slice(start, b)));
     pos = b;
   }
   out.push(text.slice(pos));
   return out;
 }
+
+const SHORT = { price: 'price', months: 'months', fee: 'fee', bank_rate: 'bank rate', apr: 'APR', interest_type: 'interest', monthly_payment: 'per month', cash_discount: 'discount' };
 
 function renderAd() {
   const { adText, imageUrl, id } = state.offer;
@@ -182,7 +193,9 @@ function renderAd() {
   const product = (lines[2] || '').match(/^(.*?),?(?: at)? ([₹$][\d,]+)\.$/);
   const claim = (lines[3] || '').match(CLAIM);
   if (!ART[id] || !product || !claim || claim.index !== 0) {
-    box.append(h('p', { class: 'poster-brand' }, 'Your offer'), h('p', { class: 'poster-text' }, marked(adText)));
+    box.dataset.ad = 'own';
+    box.append(h('p', { class: 'poster-brand' }, 'Your offer, as you pasted it'), h('p', { class: 'poster-text' }, marked(adText, true)),
+      h('p', { class: 'poster-note own-key' }, 'Underlined words are what was read as a term. Anything without one is a blank.'));
     return;
   }
   const art = h('div', { class: 'poster-art' });
@@ -1171,6 +1184,19 @@ $('own-file').addEventListener('change', () => {
   if ($('own-file').files.length) $('own-text').value = '';
 });
 
+document.querySelector('.own-link').addEventListener('click', e => {
+  e.preventDefault();
+  showOwn(true);
+  for (const b of $('samples').children) b.setAttribute('aria-pressed', 'false');
+  window.scrollTo(0, 0);
+  $('own-text').focus({ preventScroll: true });
+});
+$('own-close').addEventListener('click', () => {
+  showOwn(false);
+  for (const b of $('samples').children) b.setAttribute('aria-pressed', String(b.dataset.id === (state.offer || {}).id));
+  document.querySelector('.own-link').focus();
+});
+
 $('own-form').addEventListener('submit', async e => {
   e.preventDefault();
   const file = $('own-file').files[0];
@@ -1198,8 +1224,9 @@ $('own-form').addEventListener('submit', async e => {
     if (state.offer && state.offer.imageUrl) URL.revokeObjectURL(state.offer.imageUrl);
     loadOffer(data, file ? URL.createObjectURL(file) : null);
     for (const b of $('samples').children) b.setAttribute('aria-pressed', 'false');
-    status.textContent = data.notice || 'Done. Check the blanks in the offer above.';
-    $('ad').scrollIntoView({ block: 'start' });
+    status.textContent = '';
+    announce(data.notice || 'Done. Check the blanks in your offer.');
+    window.scrollTo(0, 0);
     $('f-price').focus({ preventScroll: true });
   } catch (err) {
     status.textContent = err.status === 503 && /GEMINI_API_KEY/.test(err.message)

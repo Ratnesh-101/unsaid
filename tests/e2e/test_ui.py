@@ -293,9 +293,10 @@ def test_paste_text_without_key(make_page, server_url, viewport):
     h = make_page(viewport[0], viewport[1])
     page = h.page
     page.goto(server_url)
+    page.locator('.own-link').click()
     page.locator('#own-text').fill('Buy for $1200 at 0% for 12 months')
     page.locator('#own-form button[type="submit"]').click()
-    status = page.locator('#own-status')
+    status = page.locator('#quick-notice')
     expect(status).to_be_visible()
     expect(status).to_contain_text(re.compile(r'simple pattern reader', re.IGNORECASE))
     expect(status).to_contain_text(re.compile(r'no model key', re.IGNORECASE))
@@ -308,6 +309,7 @@ def test_upload_wrong_type_and_oversize(make_page, server_url, viewport):
     page = h.page
     page.goto(server_url)
 
+    page.locator('.own-link').click()
     own_file = page.locator('#own-file')
     submit = page.locator('#own-form button[type="submit"]')
     status = page.locator('#own-status')
@@ -412,6 +414,7 @@ def test_upload_without_key_says_what_to_do(make_page, server_url):
     h = make_page()
     page = h.page
     page.goto(server_url)
+    page.locator('.own-link').click()
     page.locator('#own-file').set_input_files(
         {'name': 'ad.png', 'mimeType': 'image/png', 'buffer': b'\x89PNG\r\n\x1a\n' + b'0' * 64}
     )
