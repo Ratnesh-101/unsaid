@@ -6,9 +6,10 @@ SAMPLES = ("Phone", "Sofa", "Desk")
 def _arrive(browser, server_url, width, height, name):
     page = browser.new_page(viewport={"width": width, "height": height})
     page.goto(server_url + "/")
-    page.locator("#samples button", has_text=name).click()
-    page.wait_for_function("n => document.querySelector('#samples button[aria-pressed=\"true\"]').textContent.includes(n)"
-                           " && !document.querySelector('#confirm').disabled", arg=name)
+    page.wait_for_function("() => !document.querySelector('#confirm').disabled")
+    if name != "Phone":  # the phone offer is already there; choosing it again would redraw it mid-measure
+        page.locator("#samples button", has_text=name).click()
+        page.wait_for_function("n => document.querySelector('#samples button[aria-pressed=\"true\"]').textContent.includes(n)", arg=name)
     return page
 
 

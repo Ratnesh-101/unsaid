@@ -353,6 +353,8 @@ def test_keyboard_only_verdict(make_page, server_url, viewport):
     h = make_page(viewport[0], viewport[1])
     page = h.page
     page.goto(server_url)
+    # the confirm button is skipped by Tab until the first offer has loaded
+    expect(page.locator('#confirm')).to_be_enabled()
 
     reached = False
     for _ in range(40):

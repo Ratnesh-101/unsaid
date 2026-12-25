@@ -227,6 +227,8 @@ summary { cursor: pointer; padding: 14px 0; font-weight: 700; font-size: 1.1rem;
 .range legend { font-weight: 700; padding: 0 0 6px; }
 .range .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .range p { margin-top: 6px; font-size: .86rem; }
+/* source links stand on their own line, tall enough to tap */
+.range-source a, .range p a, .sources a { display: block; min-height: 44px; padding: 8px 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; grid-column: 1 / -1; }
 
 .own { background: #fff; padding: 32px var(--gutter) 40px; display: grid; gap: 16px 48px; }
@@ -465,6 +467,7 @@ body[data-phase="result"]:has(#stale[hidden]) .terms .primary { background: none
   body, .own { background: #fff; }
   body.precheck { font-size: 9pt; line-height: 1.3; }
   body.precheck footer, .range-source { display: none !important; }
+  .sources a { display: inline; min-height: 0; padding: 0; }
   .print-note { display: block; }
   .top, .rail, .skip, .pre-start, .intro, button, #status, #own, #question, #waiting, .allcases { display: none !important; }
   .num { display: inline-block !important; }

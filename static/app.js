@@ -1180,9 +1180,14 @@ const ticketTitle = title => {
   return rest.length ? [h('b', {}, name), h('span', { class: 'vh' }, ':'), ' ', h('span', {}, rest.join(': '))] : [title];
 };
 
+let picked = 0;
+
 async function pickSample(id) {
+  const mine = ++picked;
   try {
-    loadOffer(await api('/api/samples/' + encodeURIComponent(id)));
+    const data = await api('/api/samples/' + encodeURIComponent(id));
+    if (mine !== picked) return;
+    loadOffer(data);
     for (const b of $('samples').children) {
       b.setAttribute('aria-pressed', String(b.dataset.id === id));
       if (b.dataset.id === id) document.querySelector('.rail').scrollLeft = b.offsetLeft - 16;
