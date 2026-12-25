@@ -346,6 +346,16 @@ th, td { border-bottom: 1px solid var(--rule); padding: 7px 8px; text-align: rig
 
 @media (max-width: 379px) { body[data-phase="offer"] .versus-v { font-size: 1.95rem; } }
 
+/* tablets: the sample row scrolls inside itself, and the tag's big claim fits its column */
+@media (min-width: 760px) and (max-width: 979px) {
+  .rail { overflow-x: auto; scrollbar-width: none; }
+  .rail button, .own-link { flex: none; }
+  .ticket .versus { grid-template-columns: 1fr; gap: 0; }
+  .ticket .versus-v { font-size: 3rem; }
+  .ticket .total { font-size: 3.6rem; }
+  .ticket .versus-note { padding-left: 0; }
+}
+
 /* two columns */
 @media (min-width: 760px) {
   .results { padding: 24px var(--gutter) 32px; }
