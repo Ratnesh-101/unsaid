@@ -35,7 +35,7 @@ AI tools were also used to help write the code and text of this project.
 
 - All money maths is plain Python: Indian EMI with GST, US deferred interest, present value, break-even discount, nominal APR, and the rate implied by instalments that total more than the price.
 - A missing term is never zero. It gets a range, weighted equally and labelled as not a probability.
-- The first screen shows the verdict, the cost range, how the assumed cases divide, and one question.
+- The first screen is the real price tag: the shop ad hangs beside a price tag, and yellow gaps show the money the ad does not mention, drawn to one scale. The phone offer loads first.
 - "Can't tell" is a real answer. The app never says what you should do.
 
 ## Results against baselines (synthetic only)

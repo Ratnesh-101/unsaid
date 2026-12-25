@@ -4,7 +4,7 @@ Unsaid reads a "0%" or "no-cost EMI" offer and marks the cost terms the ad does 
 
 This is education, not financial or legal advice. All offers shown are fictional.
 
-<img src="docs/screenshots/2-result.png" width="300" alt="Can't tell yet: the cost range, how the assumed cases divide, and one question">
+<img src="docs/screenshots/2-result.png" width="300" alt="Can't tell yet: the shop ad beside the price tag, with yellow gaps marking the money the ad does not mention">
 
 Run it (no API key needed), then open <http://127.0.0.1:8000>:
 
@@ -14,8 +14,8 @@ python -m venv .venv; .venv\Scripts\python -m pip install -r requirements.txt; .
 
 Three things to try:
 
-1. Press **These are right** on the sofa offer, then answer the question and watch the split and the range change.
-2. Pick the phone offer and tap an underlined number to see the cash flows and source behind it.
+1. On the phone offer that loads first, press **Print the real price tag**, then answer the amount question with the slider (it previews the tag without committing) and watch the split bar and the yellow gaps change.
+2. Tap an underlined number on the phone offer to see the cash flows and source behind it.
 3. Open `/precheck`, run a sample and print the one-page report.
 
 **Headline result (synthetic only):** on varied wording the model reads cost terms with F1 0.691, against 0.201 for our no-key pattern reader and 0.255 for a regex parser. It still states some values wrongly: 10 on 100 cases (3.3% of stated values) once words we copied from those test wordings are removed from our safety check. Its advantage is in reading, not in deciding: our decision method is not shown to beat simple rules.
